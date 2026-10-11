@@ -8,14 +8,14 @@
 // src/main.ts
 import {
   Badge,
-  Button as Button5,
+  Button as Button6,
   cn as cn3,
-  Codicon as Codicon5,
+  Codicon as Codicon6,
   ConfirmDialog,
   Contribute,
-  Dialog as Dialog4,
-  DialogContent as DialogContent4,
-  DialogTitle as DialogTitle4,
+  Dialog as Dialog5,
+  DialogContent as DialogContent5,
+  DialogTitle as DialogTitle5,
   DropdownMenu as DropdownMenu3,
   DropdownMenuContent as DropdownMenuContent3,
   DropdownMenuItem as DropdownMenuItem3,
@@ -38,8 +38,8 @@ import {
   SIDEBAR_NAV_AREA,
   WORKSPACE_PAGE_HEADER_AREA
 } from "@hermes/plugin-sdk";
-import { useMemo as useMemo2, useRef as useRef2, useEffect as useEffect3, useState as useState4 } from "react";
-import { jsx as jsx6, jsxs as jsxs6 } from "react/jsx-runtime";
+import { useMemo as useMemo2, useRef as useRef2, useEffect as useEffect4, useState as useState5 } from "react";
+import { jsx as jsx7, jsxs as jsxs7 } from "react/jsx-runtime";
 
 // src/state.ts
 import { atom } from "@hermes/plugin-sdk";
@@ -293,6 +293,14 @@ var GANTT_LOCALES = {
     creating: "Creating…",
     createSubtask: "Create a sub-task",
     moveToBoard: "Move to another board",
+    changeWorkspace: "Change workspace…",
+    changeWorkspaceKind: "Workspace kind",
+    changeWorkspacePath: "Workspace path",
+    changeWorkspacePathPlaceholder: "Absolute path",
+    changeWorkspacePathRequired: "A path is required for this workspace kind.",
+    changeWorkspaceMoveToReady: "Move back to Ready after changing (re-run it)",
+    changeWorkspaceConfirm: "Change workspace",
+    changeWorkspaceDone: "Workspace changed.",
     movePickBoard: "Pick the target board…",
     moveNoOtherBoards: "No other board available — create one first.",
     moving: "Moving…",
@@ -515,6 +523,14 @@ var GANTT_LOCALES = {
     creating: "Création…",
     createSubtask: "Créer une sous-tâche",
     moveToBoard: "Déplacer vers un autre board",
+    changeWorkspace: "Changer le workspace…",
+    changeWorkspaceKind: "Type de workspace",
+    changeWorkspacePath: "Chemin du workspace",
+    changeWorkspacePathPlaceholder: "Chemin absolu",
+    changeWorkspacePathRequired: "Un chemin est requis pour ce type de workspace.",
+    changeWorkspaceMoveToReady: "Repasser en Ready après le changement (relancer)",
+    changeWorkspaceConfirm: "Changer le workspace",
+    changeWorkspaceDone: "Workspace modifié.",
     movePickBoard: "Choisir le board cible…",
     moveNoOtherBoards: "Aucun autre board disponible — créez-en un d’abord.",
     moving: "Déplacement…",
@@ -736,6 +752,14 @@ var GANTT_LOCALES = {
     creating: "创建中…",
     createSubtask: "创建子任务",
     moveToBoard: "移动到其他看板",
+    changeWorkspace: "更改工作区…",
+    changeWorkspaceKind: "工作区类型",
+    changeWorkspacePath: "工作区路径",
+    changeWorkspacePathPlaceholder: "绝对路径",
+    changeWorkspacePathRequired: "此工作区类型需要一个路径。",
+    changeWorkspaceMoveToReady: "更改后重新置为「就绪」（重新运行）",
+    changeWorkspaceConfirm: "更改工作区",
+    changeWorkspaceDone: "工作区已更改。",
     movePickBoard: "选择目标看板…",
     moveNoOtherBoards: "没有其他可用看板——请先创建一个。",
     moving: "移动中…",
@@ -1868,7 +1892,7 @@ function NewTaskDialog({
   ] }) });
 }
 
-// src/ui/MoveTaskDialog.tsx
+// src/ui/ChangeWorkspaceDialog.tsx
 import { useEffect as useEffect2, useState as useState2 } from "react";
 import {
   Button as Button3,
@@ -1878,18 +1902,108 @@ import {
   DialogFooter as DialogFooter2,
   DialogHeader as DialogHeader2,
   DialogTitle as DialogTitle2,
+  Input as Input2,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue
+  SelectValue,
+  Switch as Switch2
 } from "@hermes/plugin-sdk";
-import { Fragment, jsx as jsx3, jsxs as jsxs3 } from "react/jsx-runtime";
-function MoveTaskDialog({ open, task, boards, currentBoard, i18n, onClose, onMove }) {
-  const [target, setTarget] = useState2("");
-  const [error, setError] = useState2(null);
+import { jsx as jsx3, jsxs as jsxs3 } from "react/jsx-runtime";
+function ChangeWorkspaceDialog({
+  open,
+  taskId,
+  taskTitle,
+  currentKind,
+  currentPath,
+  currentStatus,
+  i18n,
+  onClose,
+  onChange
+}) {
+  const [kind, setKind] = useState2("scratch");
+  const [path, setPath] = useState2("");
+  const [moveToReady, setMoveToReady] = useState2(false);
   const [busy, setBusy] = useState2(false);
+  const [error, setError] = useState2(null);
+  const canRequeue = currentStatus === "blocked" || currentStatus === "todo";
   useEffect2(() => {
+    if (open) {
+      setKind(currentKind === "scratch" ? "scratch" : currentKind);
+      setPath(currentKind === "scratch" ? "" : currentPath || "");
+      setMoveToReady(canRequeue);
+      setBusy(false);
+      setError(null);
+    }
+  }, [open, currentKind, currentPath, canRequeue]);
+  const submit = async () => {
+    if (busy) return;
+    const trimmed = path.trim();
+    if (kind !== "scratch" && !trimmed) {
+      setError(i18n.changeWorkspacePathRequired);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await onChange(kind, kind === "scratch" ? void 0 : trimmed, canRequeue && moveToReady);
+      onClose();
+    } catch (err) {
+      setError(String(err?.message || err));
+      setBusy(false);
+    }
+  };
+  return /* @__PURE__ */ jsx3(Dialog2, { open, onOpenChange: (o) => !o && !busy && onClose(), children: /* @__PURE__ */ jsx3(DialogContent2, { className: "w-[min(30rem,94vw)] max-w-none", children: /* @__PURE__ */ jsxs3("div", { className: "flex flex-col gap-3", children: [
+    /* @__PURE__ */ jsx3(DialogHeader2, { children: /* @__PURE__ */ jsx3(DialogTitle2, { children: i18n.changeWorkspace }) }),
+    /* @__PURE__ */ jsx3("span", { className: "truncate text-[0.75rem] text-(--ui-text-secondary)", children: taskTitle }),
+    /* @__PURE__ */ jsxs3(Select, { value: kind, onValueChange: setKind, children: [
+      /* @__PURE__ */ jsx3(SelectTrigger, { "aria-label": i18n.changeWorkspaceKind, children: /* @__PURE__ */ jsx3(SelectValue, { placeholder: i18n.changeWorkspaceKind }) }),
+      /* @__PURE__ */ jsx3(SelectContent, { children: WORKSPACE_KINDS.map((k) => /* @__PURE__ */ jsx3(SelectItem, { value: k, className: "font-mono", children: k }, k)) })
+    ] }),
+    kind !== "scratch" && /* @__PURE__ */ jsx3(
+      Input2,
+      {
+        value: path,
+        placeholder: i18n.changeWorkspacePathPlaceholder,
+        "aria-label": i18n.changeWorkspacePath,
+        onChange: (e) => setPath(e.target.value)
+      }
+    ),
+    canRequeue && /* @__PURE__ */ jsxs3("label", { className: "flex items-center gap-2 text-[11px] text-(--ui-text-secondary)", children: [
+      /* @__PURE__ */ jsx3(Switch2, { checked: moveToReady, onCheckedChange: (v) => setMoveToReady(Boolean(v)) }),
+      i18n.changeWorkspaceMoveToReady
+    ] }),
+    error ? /* @__PURE__ */ jsx3("span", { className: "text-[0.75rem] text-destructive", children: error }) : null,
+    /* @__PURE__ */ jsxs3(DialogFooter2, { children: [
+      /* @__PURE__ */ jsx3(Button3, { disabled: busy, onClick: onClose, size: "sm", variant: "ghost", children: i18n.cancel }),
+      /* @__PURE__ */ jsx3(Button3, { disabled: busy, onClick: () => void submit(), size: "sm", children: busy ? /* @__PURE__ */ jsx3(Codicon3, { name: "loading", size: "0.75rem", spinning: true }) : i18n.changeWorkspaceConfirm })
+    ] })
+  ] }) }) });
+}
+
+// src/ui/MoveTaskDialog.tsx
+import { useEffect as useEffect3, useState as useState3 } from "react";
+import {
+  Button as Button4,
+  Codicon as Codicon4,
+  Dialog as Dialog3,
+  DialogContent as DialogContent3,
+  DialogFooter as DialogFooter3,
+  DialogHeader as DialogHeader3,
+  DialogTitle as DialogTitle3,
+  Select as Select2,
+  SelectContent as SelectContent2,
+  SelectItem as SelectItem2,
+  SelectTrigger as SelectTrigger2,
+  SelectValue as SelectValue2
+} from "@hermes/plugin-sdk";
+import { Fragment, jsx as jsx4, jsxs as jsxs4 } from "react/jsx-runtime";
+function MoveTaskDialog({ open, task, boards, currentBoard, i18n, onClose, onMove }) {
+  const [target, setTarget] = useState3("");
+  const [error, setError] = useState3(null);
+  const [busy, setBusy] = useState3(false);
+  useEffect3(() => {
     if (open) {
       setTarget("");
       setError(null);
@@ -1920,21 +2034,21 @@ function MoveTaskDialog({ open, task, boards, currentBoard, i18n, onClose, onMov
       setBusy(false);
     }
   };
-  return /* @__PURE__ */ jsx3(Dialog2, { onOpenChange: (o) => !o && !busy && onClose(), open, children: /* @__PURE__ */ jsx3(DialogContent2, { className: "w-[min(30rem,94vw)] max-w-none", children: /* @__PURE__ */ jsxs3("div", { className: "flex flex-col gap-3", children: [
-    /* @__PURE__ */ jsx3(DialogHeader2, { children: /* @__PURE__ */ jsx3(DialogTitle2, { children: i18n.moveToBoard }) }),
-    task ? /* @__PURE__ */ jsxs3("div", { className: "flex flex-col gap-1 text-[0.75rem] text-(--ui-text-secondary)", children: [
-      /* @__PURE__ */ jsx3("span", { className: "truncate font-medium", children: task.title }),
-      /* @__PURE__ */ jsx3("span", { className: "text-[0.6875rem] text-(--ui-text-quaternary)", children: task.children.length > 0 ? i18n.moveWithChildren(task.children.length) : i18n.moveNoChildren })
+  return /* @__PURE__ */ jsx4(Dialog3, { onOpenChange: (o) => !o && !busy && onClose(), open, children: /* @__PURE__ */ jsx4(DialogContent3, { className: "w-[min(30rem,94vw)] max-w-none", children: /* @__PURE__ */ jsxs4("div", { className: "flex flex-col gap-3", children: [
+    /* @__PURE__ */ jsx4(DialogHeader3, { children: /* @__PURE__ */ jsx4(DialogTitle3, { children: i18n.moveToBoard }) }),
+    task ? /* @__PURE__ */ jsxs4("div", { className: "flex flex-col gap-1 text-[0.75rem] text-(--ui-text-secondary)", children: [
+      /* @__PURE__ */ jsx4("span", { className: "truncate font-medium", children: task.title }),
+      /* @__PURE__ */ jsx4("span", { className: "text-[0.6875rem] text-(--ui-text-quaternary)", children: task.children.length > 0 ? i18n.moveWithChildren(task.children.length) : i18n.moveNoChildren })
     ] }) : null,
-    /* @__PURE__ */ jsxs3(Select, { onValueChange: setTarget, value: target, children: [
-      /* @__PURE__ */ jsx3(SelectTrigger, { "aria-label": i18n.moveToBoard, children: /* @__PURE__ */ jsx3(SelectValue, { placeholder: i18n.movePickBoard }) }),
-      /* @__PURE__ */ jsx3(SelectContent, { children: otherBoards.map((b) => /* @__PURE__ */ jsx3(SelectItem, { value: b.slug, children: b.label }, b.slug)) })
+    /* @__PURE__ */ jsxs4(Select2, { onValueChange: setTarget, value: target, children: [
+      /* @__PURE__ */ jsx4(SelectTrigger2, { "aria-label": i18n.moveToBoard, children: /* @__PURE__ */ jsx4(SelectValue2, { placeholder: i18n.movePickBoard }) }),
+      /* @__PURE__ */ jsx4(SelectContent2, { children: otherBoards.map((b) => /* @__PURE__ */ jsx4(SelectItem2, { value: b.slug, children: b.label }, b.slug)) })
     ] }),
-    error ? /* @__PURE__ */ jsx3("span", { className: "text-[0.75rem] text-destructive", children: error }) : null,
-    /* @__PURE__ */ jsxs3(DialogFooter2, { children: [
-      /* @__PURE__ */ jsx3(Button3, { disabled: busy, onClick: onClose, size: "sm", variant: "ghost", children: i18n.cancel }),
-      /* @__PURE__ */ jsx3(Button3, { disabled: !target || busy, onClick: () => void submit(), size: "sm", children: busy ? /* @__PURE__ */ jsxs3(Fragment, { children: [
-        /* @__PURE__ */ jsx3(Codicon3, { name: "loading", size: "0.75rem", spinning: true }),
+    error ? /* @__PURE__ */ jsx4("span", { className: "text-[0.75rem] text-destructive", children: error }) : null,
+    /* @__PURE__ */ jsxs4(DialogFooter3, { children: [
+      /* @__PURE__ */ jsx4(Button4, { disabled: busy, onClick: onClose, size: "sm", variant: "ghost", children: i18n.cancel }),
+      /* @__PURE__ */ jsx4(Button4, { disabled: !target || busy, onClick: () => void submit(), size: "sm", children: busy ? /* @__PURE__ */ jsxs4(Fragment, { children: [
+        /* @__PURE__ */ jsx4(Codicon4, { name: "loading", size: "0.75rem", spinning: true }),
         i18n.moving
       ] }) : i18n.moveConfirm })
     ] })
@@ -1942,8 +2056,8 @@ function MoveTaskDialog({ open, task, boards, currentBoard, i18n, onClose, onMov
 }
 
 // src/ui/TaskRelations.tsx
-import { Codicon as Codicon4, cn as cn2 } from "@hermes/plugin-sdk";
-import { jsx as jsx4, jsxs as jsxs4 } from "react/jsx-runtime";
+import { Codicon as Codicon5, cn as cn2 } from "@hermes/plugin-sdk";
+import { jsx as jsx5, jsxs as jsxs5 } from "react/jsx-runtime";
 function TaskRelations({
   heading,
   tasks,
@@ -1958,14 +2072,14 @@ function TaskRelations({
   className
 }) {
   if (tasks.length === 0 && !emptyLabel) return null;
-  return /* @__PURE__ */ jsxs4("div", { className: cn2("flex flex-col gap-0.5", className), children: [
-    heading ? /* @__PURE__ */ jsx4("div", { className: "text-[10px] uppercase font-semibold text-(--ui-text-tertiary)", children: heading }) : null,
-    tasks.length === 0 ? /* @__PURE__ */ jsx4("div", { className: "text-[10.5px] italic text-(--ui-text-quaternary)", children: emptyLabel }) : tasks.map((task) => {
+  return /* @__PURE__ */ jsxs5("div", { className: cn2("flex flex-col gap-0.5", className), children: [
+    heading ? /* @__PURE__ */ jsx5("div", { className: "text-[10px] uppercase font-semibold text-(--ui-text-tertiary)", children: heading }) : null,
+    tasks.length === 0 ? /* @__PURE__ */ jsx5("div", { className: "text-[10.5px] italic text-(--ui-text-quaternary)", children: emptyLabel }) : tasks.map((task) => {
       const inert = Boolean(disabledIds && disabledIds.has(task.id));
       const reason = inert && reasonOf ? reasonOf(task.id) : null;
       const clickable = Boolean(onOpen) && !disabled && !inert;
-      return /* @__PURE__ */ jsxs4("div", { className: "group flex items-center gap-1 min-w-0", title: reason || void 0, children: [
-        /* @__PURE__ */ jsxs4(
+      return /* @__PURE__ */ jsxs5("div", { className: "group flex items-center gap-1 min-w-0", title: reason || void 0, children: [
+        /* @__PURE__ */ jsxs5(
           "button",
           {
             type: "button",
@@ -1979,8 +2093,8 @@ function TaskRelations({
               clickable ? "cursor-pointer hover:bg-(--ui-row-hover-background)" : !inert && "cursor-default"
             ),
             children: [
-              /* @__PURE__ */ jsx4(
-                Codicon4,
+              /* @__PURE__ */ jsx5(
+                Codicon5,
                 {
                   className: "shrink-0",
                   name: statusIcon(task.status),
@@ -1988,11 +2102,11 @@ function TaskRelations({
                   style: { color: statusTone(task.status) }
                 }
               ),
-              /* @__PURE__ */ jsx4("span", { className: "min-w-0 flex-1 truncate", children: task.title })
+              /* @__PURE__ */ jsx5("span", { className: "min-w-0 flex-1 truncate", children: task.title })
             ]
           }
         ),
-        onRemove && !inert && /* @__PURE__ */ jsx4(
+        onRemove && !inert && /* @__PURE__ */ jsx5(
           "button",
           {
             type: "button",
@@ -2004,7 +2118,7 @@ function TaskRelations({
               "text-(--ui-text-quaternary) opacity-0 transition-opacity",
               disabled ? "cursor-default" : "cursor-pointer hover:text-(--ui-text-primary) group-hover:opacity-100"
             ),
-            children: /* @__PURE__ */ jsx4(Codicon4, { name: "close", size: "0.75rem" })
+            children: /* @__PURE__ */ jsx5(Codicon5, { name: "close", size: "0.75rem" })
           }
         )
       ] }, task.id);
@@ -2013,18 +2127,18 @@ function TaskRelations({
 }
 
 // src/ui/ReparentChooser.tsx
-import { useState as useState3 } from "react";
+import { useState as useState4 } from "react";
 import {
-  Button as Button4,
-  Dialog as Dialog3,
-  DialogContent as DialogContent3,
+  Button as Button5,
+  Dialog as Dialog4,
+  DialogContent as DialogContent4,
   DialogDescription,
-  DialogFooter as DialogFooter3,
-  DialogHeader as DialogHeader3,
-  DialogTitle as DialogTitle3,
-  Input as Input2
+  DialogFooter as DialogFooter4,
+  DialogHeader as DialogHeader4,
+  DialogTitle as DialogTitle4,
+  Input as Input3
 } from "@hermes/plugin-sdk";
-import { jsx as jsx5, jsxs as jsxs5 } from "react/jsx-runtime";
+import { jsx as jsx6, jsxs as jsxs6 } from "react/jsx-runtime";
 function ReparentChoiceDialog({
   open,
   targetTitle,
@@ -2036,14 +2150,14 @@ function ReparentChoiceDialog({
   i18n,
   busy = false
 }) {
-  return /* @__PURE__ */ jsx5(Dialog3, { open, onOpenChange: (next) => {
+  return /* @__PURE__ */ jsx6(Dialog4, { open, onOpenChange: (next) => {
     if (!next) onClose();
-  }, children: /* @__PURE__ */ jsxs5(DialogContent3, { className: "max-w-md", children: [
-    /* @__PURE__ */ jsxs5(DialogHeader3, { children: [
-      /* @__PURE__ */ jsx5(DialogTitle3, { children: i18n.reparentTitle(parents.length) }),
-      /* @__PURE__ */ jsx5(DialogDescription, { children: i18n.reparentTarget(targetTitle) })
+  }, children: /* @__PURE__ */ jsxs6(DialogContent4, { className: "max-w-md", children: [
+    /* @__PURE__ */ jsxs6(DialogHeader4, { children: [
+      /* @__PURE__ */ jsx6(DialogTitle4, { children: i18n.reparentTitle(parents.length) }),
+      /* @__PURE__ */ jsx6(DialogDescription, { children: i18n.reparentTarget(targetTitle) })
     ] }),
-    /* @__PURE__ */ jsx5(
+    /* @__PURE__ */ jsx6(
       TaskRelations,
       {
         heading: i18n.reparentCurrent,
@@ -2053,10 +2167,10 @@ function ReparentChoiceDialog({
         disabled: busy
       }
     ),
-    /* @__PURE__ */ jsxs5(DialogFooter3, { className: "gap-2", children: [
-      /* @__PURE__ */ jsx5(Button4, { variant: "ghost", onClick: onClose, disabled: busy, children: i18n.cancel }),
-      /* @__PURE__ */ jsx5(Button4, { variant: "secondary", onClick: onReplace, disabled: busy, children: i18n.reparentReplace }),
-      /* @__PURE__ */ jsx5(Button4, { onClick: onAdd, disabled: busy, children: i18n.reparentAdd })
+    /* @__PURE__ */ jsxs6(DialogFooter4, { className: "gap-2", children: [
+      /* @__PURE__ */ jsx6(Button5, { variant: "ghost", onClick: onClose, disabled: busy, children: i18n.cancel }),
+      /* @__PURE__ */ jsx6(Button5, { variant: "secondary", onClick: onReplace, disabled: busy, children: i18n.reparentReplace }),
+      /* @__PURE__ */ jsx6(Button5, { onClick: onAdd, disabled: busy, children: i18n.reparentAdd })
     ] })
   ] }) });
 }
@@ -2083,17 +2197,17 @@ function MoveUnderDialog({
   i18n,
   busy = false
 }) {
-  const [query, setQuery] = useState3("");
+  const [query, setQuery] = useState4("");
   if (!open) return null;
   const visible = candidates.filter((c) => matchesSearch(c.task, query));
   const disabledIds = new Set(visible.filter((c) => !c.allowed).map((c) => c.task.id));
   const byId = new Map(candidates.map((c) => [c.task.id, c]));
-  return /* @__PURE__ */ jsx5(Dialog3, { open: true, onOpenChange: (next) => {
+  return /* @__PURE__ */ jsx6(Dialog4, { open: true, onOpenChange: (next) => {
     if (!next) onClose();
-  }, children: /* @__PURE__ */ jsxs5(DialogContent3, { className: "max-w-lg", children: [
-    /* @__PURE__ */ jsx5(DialogHeader3, { children: /* @__PURE__ */ jsx5(DialogTitle3, { children: i18n.moveUnderTitle(draggedTitle) }) }),
-    /* @__PURE__ */ jsx5(
-      Input2,
+  }, children: /* @__PURE__ */ jsxs6(DialogContent4, { className: "max-w-lg", children: [
+    /* @__PURE__ */ jsx6(DialogHeader4, { children: /* @__PURE__ */ jsx6(DialogTitle4, { children: i18n.moveUnderTitle(draggedTitle) }) }),
+    /* @__PURE__ */ jsx6(
+      Input3,
       {
         autoFocus: true,
         value: query,
@@ -2101,7 +2215,7 @@ function MoveUnderDialog({
         onChange: (event) => setQuery(event.target.value)
       }
     ),
-    /* @__PURE__ */ jsx5("div", { className: "max-h-72 overflow-y-auto", children: visible.length === 0 ? /* @__PURE__ */ jsx5("div", { className: "px-1 py-2 text-[11px] italic text-(--ui-text-quaternary)", children: i18n.moveUnderEmpty }) : /* @__PURE__ */ jsx5(
+    /* @__PURE__ */ jsx6("div", { className: "max-h-72 overflow-y-auto", children: visible.length === 0 ? /* @__PURE__ */ jsx6("div", { className: "px-1 py-2 text-[11px] italic text-(--ui-text-quaternary)", children: i18n.moveUnderEmpty }) : /* @__PURE__ */ jsx6(
       TaskRelations,
       {
         heading: "",
@@ -2172,14 +2286,14 @@ var PERIOD_CHOICES = [
 ];
 function PeriodSelector({ value, onChange, disabled }) {
   const i18n = useGanttI18n();
-  return jsx6("div", {
+  return jsx7("div", {
     role: "group",
     "aria-label": i18n.periodLabel,
     className: "inline-flex items-stretch overflow-hidden rounded-md",
     style: { border: "1px solid var(--ui-stroke-tertiary)", opacity: disabled ? 0.45 : 1 },
     children: PERIOD_CHOICES.map(({ span, key }, index) => {
       const active = value === span;
-      return jsx6("button", {
+      return jsx7("button", {
         type: "button",
         disabled: Boolean(disabled),
         "aria-pressed": active,
@@ -2207,30 +2321,30 @@ function HourLines({ min, max, pxPerSec }) {
   for (let t = first; t <= max; t += 3600) {
     const hour = new Date(t * 1e3).getHours();
     const major = hour % plan.step === 0;
-    lines.push(jsxs6("div", {
+    lines.push(jsxs7("div", {
       className: "absolute top-0 bottom-0 border-l",
       style: {
         left: `${Math.round((t - min) * pxPerSec)}px`,
         borderColor: major ? "var(--ui-stroke-tertiary)" : "var(--ui-stroke-quaternary)"
       },
-      children: major ? jsx6("span", {
+      children: major ? jsx7("span", {
         className: "absolute top-0.5 left-0.5 text-[9px] tabular-nums text-(--ui-text-tertiary)",
         children: `${String(hour).padStart(2, "0")}:00`
       }) : null
     }, "h" + t));
   }
-  return jsx6("div", { className: "absolute inset-0 pointer-events-none z-0", children: lines });
+  return jsx7("div", { className: "absolute inset-0 pointer-events-none z-0", children: lines });
 }
 function NowLine({ now, min, max, pxPerSec, originX = 0 }) {
   const i18n = useGanttI18n();
   const left = nowLineX(now, min, max, pxPerSec, originX);
   if (left == null) return null;
   const label = new Date(Math.round(now) * 1e3).toLocaleTimeString(void 0, { hour: "2-digit", minute: "2-digit" });
-  return jsxs6("div", {
+  return jsxs7("div", {
     className: "absolute top-0 bottom-0 z-10 pointer-events-none",
     style: { left: `${left}px` },
     children: [
-      jsx6("div", {
+      jsx7("div", {
         style: {
           position: "absolute",
           top: 0,
@@ -2239,7 +2353,7 @@ function NowLine({ now, min, max, pxPerSec, originX = 0 }) {
           backgroundColor: "var(--ui-accent, #d946ef)"
         }
       }),
-      jsx6("span", {
+      jsx7("span", {
         title: `${i18n.nowMarker} — ${label}`,
         className: "absolute top-0.5 left-1 whitespace-nowrap rounded px-1 text-[9px] font-semibold tabular-nums",
         style: {
@@ -2256,7 +2370,7 @@ function Ruler({ min, max, pxPerSec, onReset }) {
   const tickValues = ticks(min, max, unit);
   const dayWidth = pxPerSec * DAY;
   const showWeekday = unit === "day" && dayWidth >= 50;
-  return jsxs6("div", {
+  return jsxs7("div", {
     className: "relative border-b border-(--ui-stroke-secondary) select-none text-[10px]",
     style: { height: showWeekday ? "32px" : "24px" },
     onDoubleClick: onReset ? () => onReset() : void 0,
@@ -2265,13 +2379,13 @@ function Ruler({ min, max, pxPerSec, onReset }) {
       const d = new Date(t * 1e3);
       const label = unit === "month" ? d.toLocaleDateString(void 0, { month: "short", year: "2-digit" }) : d.toLocaleDateString(void 0, { month: "short", day: "numeric" });
       const weekday = showWeekday ? d.toLocaleDateString(void 0, { weekday: "short" }).replace(/\./g, "").slice(0, 3).toUpperCase() : null;
-      return jsxs6("div", {
+      return jsxs7("div", {
         className: "absolute top-0 flex flex-col",
         style: { left: `${left}px` },
         children: [
-          jsx6("div", { className: "h-1.5 w-px bg-(--ui-stroke-tertiary)" }),
-          weekday ? jsx6("div", { className: "pl-0.5 text-[8.5px] font-semibold text-(--ui-text-tertiary) leading-none pt-0.5", children: weekday }) : null,
-          jsx6("div", { className: "pl-0.5 text-(--ui-text-tertiary) leading-tight", children: label })
+          jsx7("div", { className: "h-1.5 w-px bg-(--ui-stroke-tertiary)" }),
+          weekday ? jsx7("div", { className: "pl-0.5 text-[8.5px] font-semibold text-(--ui-text-tertiary) leading-none pt-0.5", children: weekday }) : null,
+          jsx7("div", { className: "pl-0.5 text-(--ui-text-tertiary) leading-tight", children: label })
         ]
       });
     })
@@ -2312,7 +2426,7 @@ function Bar({ task, bar, pxPerSec, min, onOpen }) {
   }
   const children = [];
   if (bar.kind === "progress") {
-    children.push(jsx6("div", {
+    children.push(jsx7("div", {
       className: "absolute rounded-sm",
       style: {
         left: 0,
@@ -2324,14 +2438,14 @@ function Bar({ task, bar, pxPerSec, min, onOpen }) {
       }
     }));
     if (task.status === "running") {
-      children.push(jsx6("div", { className: "kg-arc", style: { "--kanban-tone": tone } }));
+      children.push(jsx7("div", { className: "kg-arc", style: { "--kanban-tone": tone } }));
     }
   }
   const onClick = onOpen ? () => onOpen(task.id) : void 0;
   if (bar.kind === "done" || bar.kind === "done-instant") {
-    return jsx6("div", { className: "absolute rounded-sm kg-bar hover:brightness-110 transition-all", style, title, onClick });
+    return jsx7("div", { className: "absolute rounded-sm kg-bar hover:brightness-110 transition-all", style, title, onClick });
   }
-  return jsxs6("div", { className: "absolute rounded-sm kg-bar hover:brightness-110 transition-all", style, title, onClick, children });
+  return jsxs7("div", { className: "absolute rounded-sm kg-bar hover:brightness-110 transition-all", style, title, onClick, children });
 }
 function titleText(title) {
   return typeof title === "string" ? title.trim() : "";
@@ -2360,7 +2474,7 @@ function ResizeHandle({ get, set, min, max, resetTo, storageKey, growDirection =
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
   };
-  return jsx6("div", {
+  return jsx7("div", {
     onPointerDown,
     onDoubleClick: (e) => {
       e.preventDefault();
@@ -2384,9 +2498,9 @@ function ResizeHandle({ get, set, min, max, resetTo, storageKey, growDirection =
     // Tailwind arbitrary class the desktop never compiled (the old
     // `hover:bg-(--ui-accent)/30`) painted nothing, which is why the handle
     // stopped showing any hover feedback. Drawn from the injected stylesheet.
-    children: jsxs6("span", { className: "contents", children: [
-      jsx6("span", { className: "kg-resize-rest" }),
-      jsx6("span", { className: "kg-resize-pill" })
+    children: jsxs7("span", { className: "contents", children: [
+      jsx7("span", { className: "kg-resize-rest" }),
+      jsx7("span", { className: "kg-resize-pill" })
     ] })
   });
 }
@@ -2400,13 +2514,13 @@ function TaskRow({ task, depth, isChild, now, pxPerSec, min, timelineW, onOpen, 
   const name = rest2 || titleText(task.title) || i18n.untitled;
   const marks = treeMarks(depth, continuation, lastSibling);
   const line = "var(--ui-stroke-secondary)";
-  const connectors = marks.guides.map((x) => jsx6("span", {
+  const connectors = marks.guides.map((x) => jsx7("span", {
     key: `g${x}`,
     className: "absolute pointer-events-none",
     style: { left: `${x}px`, top: 0, width: "1px", height: "100%", backgroundColor: line, opacity: 0.65 }
   }));
   if (marks.elbowX !== null) {
-    connectors.push(jsx6("span", {
+    connectors.push(jsx7("span", {
       key: "elbow-v",
       className: "absolute pointer-events-none",
       style: {
@@ -2418,7 +2532,7 @@ function TaskRow({ task, depth, isChild, now, pxPerSec, min, timelineW, onOpen, 
         opacity: 0.65
       }
     }));
-    connectors.push(jsx6("span", {
+    connectors.push(jsx7("span", {
       key: "elbow-h",
       className: "absolute pointer-events-none",
       style: {
@@ -2431,7 +2545,7 @@ function TaskRow({ task, depth, isChild, now, pxPerSec, min, timelineW, onOpen, 
       }
     }));
   }
-  const foldSquare = hasChildren ? jsx6("span", {
+  const foldSquare = hasChildren ? jsx7("span", {
     role: "button",
     tabIndex: 0,
     "aria-label": collapsed ? hiddenCount ? i18n.expandTaskHidden(name, hiddenCount) : i18n.expandTask(name) : i18n.collapseTask(name),
@@ -2462,11 +2576,11 @@ function TaskRow({ task, depth, isChild, now, pxPerSec, min, timelineW, onOpen, 
       onToggleFold(task.id, !collapsed);
     },
     children: collapsed ? "+" : "−"
-  }) : jsx6("span", { className: "shrink-0", style: { width: "13px", height: "13px" }, "aria-hidden": "true" });
+  }) : jsx7("span", { className: "shrink-0", style: { width: "13px", height: "13px" }, "aria-hidden": "true" });
   const dotColor = (bars.length > 0 ? bars[bars.length - 1]?.tone : null) || statusTone(task.status);
   const icon = statusIcon(task.status);
   const statusTitle = i18n.col?.[task.status] || task.status;
-  return jsxs6("div", {
+  return jsxs7("div", {
     className: cn3(
       "group grid items-center border-b border-(--ui-stroke-tertiary)/40 transition-colors cursor-pointer",
       isSelected ? "bg-(--ui-accent)/12 font-semibold" : isChecked ? "bg-(--ui-accent)/6" : descendantOfSelected ? "bg-(--ui-accent)/7" : isEven ? "bg-black/[0.02] dark:bg-white/[0.02]" : "bg-transparent",
@@ -2486,7 +2600,7 @@ function TaskRow({ task, depth, isChild, now, pxPerSec, min, timelineW, onOpen, 
       }
     },
     children: [
-      jsxs6("div", {
+      jsxs7("div", {
         className: cn3(
           "relative flex items-center gap-1.5 min-w-0 sticky left-0 z-10 self-stretch",
           isSelected ? "font-semibold text-(--ui-accent)" : ""
@@ -2503,7 +2617,7 @@ function TaskRow({ task, depth, isChild, now, pxPerSec, min, timelineW, onOpen, 
         children: [
           ...connectors,
           foldSquare,
-          jsx6("input", {
+          jsx7("input", {
             type: "checkbox",
             checked: Boolean(isChecked),
             onChange: (e) => onToggleCheck(task.id, e.target.checked, e.nativeEvent),
@@ -2511,27 +2625,27 @@ function TaskRow({ task, depth, isChild, now, pxPerSec, min, timelineW, onOpen, 
             className: "shrink-0 rounded cursor-pointer mr-1",
             "aria-label": i18n.selectTask(name)
           }),
-          jsx6("span", {
+          jsx7("span", {
             className: "inline-flex items-center justify-center shrink-0 self-center",
             style: { color: dotColor },
             title: statusTitle,
             "aria-label": statusTitle,
-            children: task.status === "running" ? jsxs6("span", {
+            children: task.status === "running" ? jsxs7("span", {
               className: "relative inline-flex items-center justify-center",
               children: [
-                jsx6("div", { className: "kg-arc", style: { "--kanban-tone": dotColor } }),
-                jsx6(Codicon5, { name: icon, size: "0.85rem" })
+                jsx7("div", { className: "kg-arc", style: { "--kanban-tone": dotColor } }),
+                jsx7(Codicon6, { name: icon, size: "0.85rem" })
               ]
-            }) : jsx6(Codicon5, { name: icon, size: "0.85rem" })
+            }) : jsx7(Codicon6, { name: icon, size: "0.85rem" })
           }),
-          showBoardBadge && task.board ? jsx6(Badge, {
+          showBoardBadge && task.board ? jsx7(Badge, {
             size: "xs",
             variant: "outline",
             className: "shrink-0 font-mono text-[9px] px-1 py-0 h-3.5 max-w-[80px] truncate leading-tight",
             title: `${i18n.board} ${task.board}`,
             children: task.board
           }) : null,
-          jsxs6("span", {
+          jsxs7("span", {
             className: cn3(
               "relative inline-flex items-center min-w-0 flex-1 whitespace-nowrap overflow-hidden text-ellipsis text-[11px] text-left select-none px-1 py-0.5 rounded",
               task.status === "running" && "font-medium",
@@ -2563,8 +2677,8 @@ function TaskRow({ task, depth, isChild, now, pxPerSec, min, timelineW, onOpen, 
               onDropOn(task.id);
             },
             children: [
-              task.status === "running" ? jsx6("div", { className: "kg-arc", style: { "--kanban-tone": dotColor } }) : null,
-              showPrefixTags && prefix ? jsx6("span", {
+              task.status === "running" ? jsx7("div", { className: "kg-arc", style: { "--kanban-tone": dotColor } }) : null,
+              showPrefixTags && prefix ? jsx7("span", {
                 className: "shrink-0 mr-1 rounded-sm font-semibold",
                 style: {
                   padding: "0 3px",
@@ -2582,7 +2696,7 @@ function TaskRow({ task, depth, isChild, now, pxPerSec, min, timelineW, onOpen, 
           // The paperclip sits with the assignee, in the row's right-hand group: inside the
           // truncated label cell, after a long title, it was pushed out of sight. In list view
           // it has its own column instead, hence the guard.
-          listMode ? null : jsx6(AttachmentMenu, {
+          listMode ? null : jsx7(AttachmentMenu, {
             taskId: task.id,
             board: task.board,
             count: task.attachment_count,
@@ -2593,11 +2707,11 @@ function TaskRow({ task, depth, isChild, now, pxPerSec, min, timelineW, onOpen, 
           }),
           // Assignee at a glance: avatar when assigned, a faint dashed ring when not.
           // (The list view has its own assignee column.)
-          listMode ? null : task.assignee ? jsx6("span", {
+          listMode ? null : task.assignee ? jsx7("span", {
             className: "shrink-0 inline-flex",
             title: `${i18n.assignLabel} ${task.assignee}`,
-            children: jsx6(ProfileAvatar, { name: task.assignee, size: "0.95rem" })
-          }) : jsx6("span", {
+            children: jsx7(ProfileAvatar, { name: task.assignee, size: "0.95rem" })
+          }) : jsx7("span", {
             className: "shrink-0 rounded-full border border-dashed border-(--ui-text-quaternary) opacity-60",
             style: { width: "0.95rem", height: "0.95rem" },
             title: i18n.unassigned,
@@ -2605,10 +2719,10 @@ function TaskRow({ task, depth, isChild, now, pxPerSec, min, timelineW, onOpen, 
           })
         ]
       }),
-      listMode ? jsx6(ListCells, { task, now, statusTitle, dotColor }) : jsxs6("div", {
+      listMode ? jsx7(ListCells, { task, now, statusTitle, dotColor }) : jsxs7("div", {
         className: "relative overflow-hidden",
         style: { height: `${ROW_H}px` },
-        children: bars.length > 0 ? bars.map((b, idx) => jsx6(Bar, { key: b.runId || idx, task, bar: b, pxPerSec, min, onOpen })) : [jsx6("div", { key: "empty", className: "text-(--ui-text-quaternary) text-[10px]", children: "—" })]
+        children: bars.length > 0 ? bars.map((b, idx) => jsx7(Bar, { key: b.runId || idx, task, bar: b, pxPerSec, min, onOpen })) : [jsx7("div", { key: "empty", className: "text-(--ui-text-quaternary) text-[10px]", children: "—" })]
       })
     ]
   });
@@ -2618,32 +2732,32 @@ function ListCells({ task, now, statusTitle, dotColor }) {
   const i18n = useGanttI18n();
   const last = lastActivity(task);
   return [
-    jsx6("div", {
+    jsx7("div", {
       key: "assignee",
       className: "flex items-center gap-1.5 min-w-0 px-2 text-[11px]",
       children: task.assignee ? [
-        jsx6(ProfileAvatar, { key: "a", name: task.assignee, size: "0.95rem" }),
-        jsx6("span", { key: "n", className: "truncate", children: task.assignee })
-      ] : jsx6("span", { className: "text-(--ui-text-quaternary) italic", children: i18n.unassigned })
+        jsx7(ProfileAvatar, { key: "a", name: task.assignee, size: "0.95rem" }),
+        jsx7("span", { key: "n", className: "truncate", children: task.assignee })
+      ] : jsx7("span", { className: "text-(--ui-text-quaternary) italic", children: i18n.unassigned })
     }),
-    jsx6("div", {
+    jsx7("div", {
       key: "status",
       className: "px-2 text-[11px] truncate",
       style: { color: dotColor },
       children: statusTitle
     }),
-    jsx6("div", {
+    jsx7("div", {
       key: "age",
       className: "px-2 text-[10px] tabular-nums text-right text-(--ui-text-tertiary)",
       title: last ? new Date(last * 1e3).toLocaleString() : "",
       children: relativeAge(last, now, i18n.relativeUnits)
     }),
-    jsx6("div", {
+    jsx7("div", {
       key: "attachments",
       // The dedicated end column asked for: as narrow as the paperclip it can hold, and it
       // has to be the LAST cell, because LIST_COLUMNS ends with its 40 px.
       className: "flex items-center justify-end pr-2",
-      children: jsx6(AttachmentMenu, {
+      children: jsx7(AttachmentMenu, {
         taskId: task.id,
         board: task.board,
         count: task.attachment_count,
@@ -2661,7 +2775,7 @@ function ProfileAvatar({ name, size = "1rem" }) {
     const parts = (name || "?").split(/[\s_\-./]+/).filter(Boolean);
     return `${parts[0]?.[0] ?? "?"}${parts[1]?.[0] ?? ""}`.toUpperCase();
   })();
-  return jsx6("span", {
+  return jsx7("span", {
     className: "grid shrink-0 place-items-center rounded-full font-semibold select-none",
     style: {
       backgroundColor: color ? profileColorSoft(color, 22) : "var(--ui-bg-quaternary, rgba(150,150,150,0.15))",
@@ -2676,7 +2790,7 @@ function ProfileAvatar({ name, size = "1rem" }) {
       fontSize: `calc(${size} * 0.5)`
     },
     title: name,
-    children: jsx6("span", {
+    children: jsx7("span", {
       // The initials get their own block, and that is not decoration: as a direct child
       // of the grid the text lands in an ANONYMOUS grid item, where `text-box-trim`
       // does not apply (setting it on the circle changed nothing — measured). A block
@@ -2715,78 +2829,78 @@ function FilterDropdown({
 }) {
   const i18n = useGanttI18n();
   const active = selectedAssignees.size > 0 || disabledStatuses.size > 0 || showArchived || onlyAttachments;
-  return jsxs6(DropdownMenu3, {
+  return jsxs7(DropdownMenu3, {
     children: [
-      jsx6(DropdownMenuTrigger3, {
+      jsx7(DropdownMenuTrigger3, {
         asChild: true,
-        children: jsx6(Button5, {
+        children: jsx7(Button6, {
           size: "icon-xs",
           variant: "ghost",
           className: cn3(active && "bg-(--ui-control-active-background) text-(--ui-accent)"),
           "aria-label": i18n.filters,
-          children: jsx6(Codicon5, { name: "filter", size: "0.85rem" })
+          children: jsx7(Codicon6, { name: "filter", size: "0.85rem" })
         })
       }),
-      jsxs6(DropdownMenuContent3, {
+      jsxs7(DropdownMenuContent3, {
         align: "start",
         className: "min-w-[12rem] p-1",
         children: [
-          jsx6("div", { className: "px-2 py-1 text-[10px] font-semibold uppercase text-(--ui-text-tertiary)", children: i18n.profiles }),
-          jsxs6(DropdownMenuItem3, {
+          jsx7("div", { className: "px-2 py-1 text-[10px] font-semibold uppercase text-(--ui-text-tertiary)", children: i18n.profiles }),
+          jsxs7(DropdownMenuItem3, {
             onClick: onClearAssignees,
             className: "flex items-center gap-2 cursor-pointer text-xs py-1.5",
             children: [
-              jsx6("span", { className: "flex-1 font-medium", children: i18n.allProfiles }),
-              selectedAssignees.size === 0 ? jsx6(Codicon5, { name: "check", size: "0.8rem", className: "ml-auto" }) : null
+              jsx7("span", { className: "flex-1 font-medium", children: i18n.allProfiles }),
+              selectedAssignees.size === 0 ? jsx7(Codicon6, { name: "check", size: "0.8rem", className: "ml-auto" }) : null
             ]
           }),
           assignees.map((name) => {
             const isChecked = selectedAssignees.has(name);
-            return jsxs6(DropdownMenuItem3, {
+            return jsxs7(DropdownMenuItem3, {
               key: name,
               onClick: () => onToggleAssignee(name),
               className: "flex items-center gap-2 cursor-pointer text-xs py-1.5",
               children: [
-                jsx6(ProfileAvatar, { name, size: "1rem" }),
-                jsx6("span", { className: "flex-1", children: name }),
-                isChecked ? jsx6(Codicon5, { name: "check", size: "0.8rem", className: "ml-auto" }) : null
+                jsx7(ProfileAvatar, { name, size: "1rem" }),
+                jsx7("span", { className: "flex-1", children: name }),
+                isChecked ? jsx7(Codicon6, { name: "check", size: "0.8rem", className: "ml-auto" }) : null
               ]
             });
           }),
-          jsx6(DropdownMenuSeparator3, {}),
-          jsx6("div", { className: "px-2 py-1 text-[10px] font-semibold uppercase text-(--ui-text-tertiary)", children: i18n.statuses }),
+          jsx7(DropdownMenuSeparator3, {}),
+          jsx7("div", { className: "px-2 py-1 text-[10px] font-semibold uppercase text-(--ui-text-tertiary)", children: i18n.statuses }),
           ALL_STATUS_KEYS.map((s) => {
             const isVisible = !disabledStatuses.has(s);
             const meta = STATUS_META[s] || { tone: "var(--ui-text-secondary)", label: s };
             const label = i18n.col?.[s] || meta.label;
-            return jsxs6(DropdownMenuItem3, {
+            return jsxs7(DropdownMenuItem3, {
               key: s,
               onClick: () => onToggleStatus(s),
               className: "flex items-center gap-2 cursor-pointer text-xs py-1.5",
               children: [
-                jsx6("span", { className: "h-2 w-2 rounded-full shrink-0", style: { backgroundColor: meta.tone } }),
-                jsx6("span", { className: cn3("flex-1", !isVisible && "line-through opacity-50"), children: label }),
-                isVisible ? jsx6(Codicon5, { name: "check", size: "0.8rem", className: "ml-auto" }) : null
+                jsx7("span", { className: "h-2 w-2 rounded-full shrink-0", style: { backgroundColor: meta.tone } }),
+                jsx7("span", { className: cn3("flex-1", !isVisible && "line-through opacity-50"), children: label }),
+                isVisible ? jsx7(Codicon6, { name: "check", size: "0.8rem", className: "ml-auto" }) : null
               ]
             });
           }),
-          jsx6(DropdownMenuSeparator3, {}),
-          jsxs6(DropdownMenuItem3, {
+          jsx7(DropdownMenuSeparator3, {}),
+          jsxs7(DropdownMenuItem3, {
             onClick: () => onToggleArchived(!showArchived),
             className: "flex items-center gap-2 cursor-pointer text-xs py-1.5",
             children: [
-              jsx6("span", { className: "flex-1", children: i18n.showArchived }),
-              showArchived ? jsx6(Codicon5, { name: "check", size: "0.8rem", className: "ml-auto" }) : null
+              jsx7("span", { className: "flex-1", children: i18n.showArchived }),
+              showArchived ? jsx7(Codicon6, { name: "check", size: "0.8rem", className: "ml-auto" }) : null
             ]
           }),
-          jsxs6(DropdownMenuItem3, {
+          jsxs7(DropdownMenuItem3, {
             // Off by default, like every other filter here: checking it narrows the board.
             onClick: () => onToggleOnlyAttachments(!onlyAttachments),
             className: "flex items-center gap-2 cursor-pointer text-xs py-1.5",
             children: [
-              jsx6(Codicon5, { name: "attach", size: "0.8rem", className: "shrink-0 text-(--ui-text-tertiary)" }),
-              jsx6("span", { className: "flex-1", children: i18n.filterWithAttachments }),
-              onlyAttachments ? jsx6(Codicon5, { name: "check", size: "0.8rem", className: "ml-auto" }) : null
+              jsx7(Codicon6, { name: "attach", size: "0.8rem", className: "shrink-0 text-(--ui-text-tertiary)" }),
+              jsx7("span", { className: "flex-1", children: i18n.filterWithAttachments }),
+              onlyAttachments ? jsx7(Codicon6, { name: "check", size: "0.8rem", className: "ml-auto" }) : null
             ]
           })
         ]
@@ -2799,7 +2913,7 @@ function Legend({ disabledStatuses, onToggleStatus }) {
   const item = (statusKey, color, txt) => {
     const isExcluded = disabledStatuses ? disabledStatuses.has(statusKey) : false;
     const label = i18n.col?.[statusKey] || txt;
-    return jsxs6("button", {
+    return jsxs7("button", {
       type: "button",
       onClick: onToggleStatus ? () => onToggleStatus(statusKey) : void 0,
       className: cn3(
@@ -2808,15 +2922,15 @@ function Legend({ disabledStatuses, onToggleStatus }) {
       ),
       title: isExcluded ? i18n.legendShow(label) : i18n.legendHide(label),
       children: [
-        jsx6("div", {
+        jsx7("div", {
           className: "h-2 w-3 rounded-xs shrink-0",
           style: { backgroundColor: color, opacity: isExcluded ? 0.3 : 1 }
         }),
-        jsx6("span", { children: label })
+        jsx7("span", { children: label })
       ]
     });
   };
-  return jsxs6("div", {
+  return jsxs7("div", {
     className: "flex flex-wrap items-center gap-3 pt-2 border-t border-(--ui-stroke-tertiary)/50 shrink-0 mt-auto select-none",
     children: [
       item("ready", "#60a5fa", "Ready"),
@@ -2841,14 +2955,14 @@ function WeekendBands({ min, max, pxPerSec }) {
     if (dayOfWeek === 0 || dayOfWeek === 6) {
       const left = Math.round((t - min) * pxPerSec);
       const width = Math.round(DAY * pxPerSec);
-      bands.push(jsx6("div", {
+      bands.push(jsx7("div", {
         className: "absolute top-0 bottom-0 pointer-events-none bg-black/15 dark:bg-black/25",
         style: { left: `${left}px`, width: `${width}px` }
       }, t));
     }
     t += step;
   }
-  return jsxs6("div", { className: "absolute inset-0 pointer-events-none z-0", children: bands });
+  return jsxs7("div", { className: "absolute inset-0 pointer-events-none z-0", children: bands });
 }
 var STATUS_META = {
   triage: { tone: "var(--ui-text-tertiary)", label: "Triage" },
@@ -2876,42 +2990,42 @@ var ACTION_MATRIX = {
 function AssigneeBadge({ assignee, assignees = [], onAssign, disabled }) {
   const i18n = useGanttI18n();
   const current = assignee || i18n.unassigned;
-  return jsxs6(DropdownMenu3, { children: [
-    jsx6(DropdownMenuTrigger3, {
+  return jsxs7(DropdownMenu3, { children: [
+    jsx7(DropdownMenuTrigger3, {
       asChild: true,
       disabled,
-      children: jsx6("button", {
+      children: jsx7("button", {
         type: "button",
         className: "inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium cursor-pointer border border-(--ui-stroke-secondary) bg-(--ui-bg-subtle, transparent) hover:bg-(--chrome-action-hover)",
         children: [
-          assignee ? jsx6(ProfileAvatar, { name: assignee, size: "0.9rem" }) : jsx6("span", { className: "text-(--ui-text-tertiary)", children: "👤" }),
-          jsx6("span", { children: current }),
-          jsx6("span", { className: "text-[9px] opacity-60", children: "▾" })
+          assignee ? jsx7(ProfileAvatar, { name: assignee, size: "0.9rem" }) : jsx7("span", { className: "text-(--ui-text-tertiary)", children: "👤" }),
+          jsx7("span", { children: current }),
+          jsx7("span", { className: "text-[9px] opacity-60", children: "▾" })
         ]
       })
     }),
-    jsxs6(DropdownMenuContent3, {
+    jsxs7(DropdownMenuContent3, {
       align: "start",
       className: "min-w-[10rem] p-1",
       children: [
-        jsx6(DropdownMenuItem3, {
+        jsx7(DropdownMenuItem3, {
           className: "flex items-center gap-2 px-2.5 py-1 text-[11px] text-(--ui-text-tertiary)",
           onClick: () => onAssign(""),
           children: [
-            jsx6("span", { className: "flex-1", children: i18n.unassignedEmpty }),
-            !assignee ? jsx6("span", { className: "opacity-60", children: "✓" }) : null
+            jsx7("span", { className: "flex-1", children: i18n.unassignedEmpty }),
+            !assignee ? jsx7("span", { className: "opacity-60", children: "✓" }) : null
           ]
         }),
         assignees.map((name) => {
           const isCur = name === assignee;
-          return jsx6(DropdownMenuItem3, {
+          return jsx7(DropdownMenuItem3, {
             key: name,
             className: "flex items-center gap-2 px-2.5 py-1 text-[11px]",
             onClick: () => onAssign(name),
             children: [
-              jsx6(ProfileAvatar, { name, size: "0.9rem" }),
-              jsx6("span", { className: "flex-1", children: name }),
-              isCur ? jsx6("span", { className: "opacity-60", children: "✓" }) : null
+              jsx7(ProfileAvatar, { name, size: "0.9rem" }),
+              jsx7("span", { className: "flex-1", children: name }),
+              isCur ? jsx7("span", { className: "opacity-60", children: "✓" }) : null
             ]
           }, name);
         })
@@ -2921,7 +3035,7 @@ function AssigneeBadge({ assignee, assignees = [], onAssign, disabled }) {
 }
 function ViewToggle({ value, onChange }) {
   const i18n = useGanttI18n();
-  const item = (mode, icon, label) => jsx6("button", {
+  const item = (mode, icon, label) => jsx7("button", {
     type: "button",
     onClick: () => onChange(mode),
     title: label,
@@ -2931,9 +3045,9 @@ function ViewToggle({ value, onChange }) {
       "inline-flex items-center gap-1 px-2 py-0.5 text-[11px] rounded cursor-pointer",
       value === mode ? "bg-(--ui-accent)/15 text-(--ui-accent) font-medium" : "text-(--ui-text-tertiary) hover:bg-(--chrome-action-hover)"
     ),
-    children: [jsx6(Codicon5, { key: "i", name: icon, size: "0.8rem" }), jsx6("span", { key: "l", children: label })]
+    children: [jsx7(Codicon6, { key: "i", name: icon, size: "0.8rem" }), jsx7("span", { key: "l", children: label })]
   }, mode);
-  return jsxs6("span", {
+  return jsxs7("span", {
     className: "inline-flex items-center gap-0.5 rounded-md border border-(--ui-stroke-secondary) p-0.5",
     role: "group",
     children: [item("list", "list-flat", i18n.viewList), item("timeline", "graph-line", i18n.viewTimeline)]
@@ -2950,40 +3064,40 @@ function SelectionBar({
   busy = false
 }) {
   const i18n = useGanttI18n();
-  const [menu, setMenu] = useState4(null);
-  const [customAssignee, setCustomAssignee] = useState4("");
+  const [menu, setMenu] = useState5(null);
+  const [customAssignee, setCustomAssignee] = useState5("");
   if (selected.size === 0) return null;
-  return jsx6("div", {
+  return jsx7("div", {
     className: "pointer-events-none absolute inset-x-0 bottom-12 z-40 flex justify-center px-4 animate-in fade-in slide-in-from-bottom-2 duration-150",
-    children: jsxs6("div", {
+    children: jsxs7("div", {
       className: "pointer-events-auto flex items-center gap-1.5 rounded-lg border border-(--ui-stroke-secondary) bg-(--ui-bg-elevated) py-1.5 pr-1.5 pl-3.5 shadow-xl",
       children: [
-        jsx6("span", { className: "mr-1 text-xs tabular-nums font-medium text-(--ui-text-secondary)", children: i18n.nSelected(selected.size) }),
+        jsx7("span", { className: "mr-1 text-xs tabular-nums font-medium text-(--ui-text-secondary)", children: i18n.nSelected(selected.size) }),
         // Move to dropdown
-        jsxs6(DropdownMenu3, {
+        jsxs7(DropdownMenu3, {
           open: menu === "move",
           onOpenChange: (open) => setMenu(open ? "move" : null),
           children: [
-            jsx6(DropdownMenuTrigger3, {
+            jsx7(DropdownMenuTrigger3, {
               asChild: true,
-              children: jsxs6(Button5, {
+              children: jsxs7(Button6, {
                 disabled: busy,
                 size: "xs",
                 variant: "ghost",
                 className: "gap-1 text-xs",
                 children: [
-                  jsx6("span", { children: i18n.moveToShort }),
-                  jsx6(Codicon5, { name: "chevron-down", size: "0.7rem" })
+                  jsx7("span", { children: i18n.moveToShort }),
+                  jsx7(Codicon6, { name: "chevron-down", size: "0.7rem" })
                 ]
               })
             }),
-            jsx6(DropdownMenuContent3, {
+            jsx7(DropdownMenuContent3, {
               align: "center",
               className: "min-w-[9rem] p-1",
               children: STATUS_ORDER.map((s) => {
                 const meta = STATUS_META[s] || { tone: "var(--ui-text-secondary)", label: s };
                 const label = i18n.col?.[s] || meta.label;
-                return jsxs6(DropdownMenuItem3, {
+                return jsxs7(DropdownMenuItem3, {
                   key: s,
                   onClick: () => {
                     setMenu(null);
@@ -2991,8 +3105,8 @@ function SelectionBar({
                   },
                   className: "flex items-center gap-2 cursor-pointer text-xs py-1.5",
                   children: [
-                    jsx6("span", { className: "h-2 w-2 rounded-full shrink-0", style: { backgroundColor: meta.tone } }),
-                    jsx6("span", { className: "flex-1", children: label })
+                    jsx7("span", { className: "h-2 w-2 rounded-full shrink-0", style: { backgroundColor: meta.tone } }),
+                    jsx7("span", { className: "flex-1", children: label })
                   ]
                 });
               })
@@ -3000,28 +3114,28 @@ function SelectionBar({
           ]
         }),
         // Assign dropdown
-        jsxs6(DropdownMenu3, {
+        jsxs7(DropdownMenu3, {
           open: menu === "assign",
           onOpenChange: (open) => setMenu(open ? "assign" : null),
           children: [
-            jsx6(DropdownMenuTrigger3, {
+            jsx7(DropdownMenuTrigger3, {
               asChild: true,
-              children: jsxs6(Button5, {
+              children: jsxs7(Button6, {
                 disabled: busy,
                 size: "xs",
                 variant: "ghost",
                 className: "gap-1 text-xs",
                 children: [
-                  jsx6("span", { children: i18n.assignLabel.replace(":", "") }),
-                  jsx6(Codicon5, { name: "chevron-down", size: "0.7rem" })
+                  jsx7("span", { children: i18n.assignLabel.replace(":", "") }),
+                  jsx7(Codicon6, { name: "chevron-down", size: "0.7rem" })
                 ]
               })
             }),
-            jsxs6(DropdownMenuContent3, {
+            jsxs7(DropdownMenuContent3, {
               align: "center",
               className: "min-w-[10rem] p-1",
               children: [
-                assignees.map((name) => jsx6(DropdownMenuItem3, {
+                assignees.map((name) => jsx7(DropdownMenuItem3, {
                   key: name,
                   onClick: () => {
                     setMenu(null);
@@ -3029,12 +3143,12 @@ function SelectionBar({
                   },
                   className: "flex items-center gap-2 cursor-pointer text-xs py-1.5",
                   children: [
-                    jsx6(ProfileAvatar, { name, size: "0.85rem" }),
-                    jsx6("span", { className: "flex-1", children: name })
+                    jsx7(ProfileAvatar, { name, size: "0.85rem" }),
+                    jsx7("span", { className: "flex-1", children: name })
                   ]
                 })),
-                assignees.length > 0 ? jsx6(DropdownMenuSeparator3, {}) : null,
-                jsx6(DropdownMenuItem3, {
+                assignees.length > 0 ? jsx7(DropdownMenuSeparator3, {}) : null,
+                jsx7(DropdownMenuItem3, {
                   onClick: () => {
                     setMenu(null);
                     onAssign("");
@@ -3047,7 +3161,7 @@ function SelectionBar({
           ]
         }),
         // Archive button
-        jsx6(Button5, {
+        jsx7(Button6, {
           disabled: busy,
           onClick: onArchive,
           size: "xs",
@@ -3056,7 +3170,7 @@ function SelectionBar({
           children: i18n.actions.archive
         }),
         // Delete button
-        jsx6(Button5, {
+        jsx7(Button6, {
           disabled: busy,
           onClick: onDelete,
           size: "xs",
@@ -3065,13 +3179,13 @@ function SelectionBar({
           children: i18n.delete
         }),
         // Clear button (✕)
-        jsx6(Button5, {
+        jsx7(Button6, {
           "aria-label": i18n.clearSelection,
           onClick: onClear,
           size: "icon-xs",
           variant: "ghost",
           className: "ml-1 text-(--ui-text-quaternary) hover:text-(--ui-text-primary)",
-          children: jsx6(Codicon5, { name: "close", size: "0.8rem" })
+          children: jsx7(Codicon6, { name: "close", size: "0.8rem" })
         })
       ]
     })
@@ -3082,39 +3196,39 @@ function StatusBadge({ status, onPick, disabled }) {
   const meta = STATUS_META[status] || STATUS_META.todo;
   const label = i18n.col?.[status] || meta.label;
   const isRunning = status === "running";
-  return jsxs6(DropdownMenu3, { children: [
-    jsx6(DropdownMenuTrigger3, {
+  return jsxs7(DropdownMenu3, { children: [
+    jsx7(DropdownMenuTrigger3, {
       asChild: true,
       disabled,
-      children: jsx6("button", {
+      children: jsx7("button", {
         type: "button",
         className: "relative inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium cursor-pointer",
         style: { background: `color-mix(in srgb, ${meta.tone} 18%, transparent)`, color: "inherit", border: `1px solid color-mix(in srgb, ${meta.tone} 45%, transparent)` },
         children: [
-          isRunning ? jsx6("div", { className: "kg-arc", style: { "--kanban-tone": meta.tone } }) : null,
-          jsx6("span", { className: "h-2 w-2 rounded-full", style: { backgroundColor: meta.tone } }),
-          jsx6("span", { children: label }),
-          jsx6("span", { className: "text-[9px] opacity-60", children: "▾" })
+          isRunning ? jsx7("div", { className: "kg-arc", style: { "--kanban-tone": meta.tone } }) : null,
+          jsx7("span", { className: "h-2 w-2 rounded-full", style: { backgroundColor: meta.tone } }),
+          jsx7("span", { children: label }),
+          jsx7("span", { className: "text-[9px] opacity-60", children: "▾" })
         ]
       })
     }),
-    jsxs6(DropdownMenuContent3, {
+    jsxs7(DropdownMenuContent3, {
       align: "start",
       className: "min-w-[9rem] p-1",
       children: STATUS_ORDER.map((s) => {
         const m = STATUS_META[s];
         const current = s === status;
         const l = i18n.col?.[s] || m.label;
-        return jsx6(DropdownMenuItem3, {
+        return jsx7(DropdownMenuItem3, {
           className: "flex items-center gap-2 px-2.5 py-1 text-[11px]",
           onClick: () => {
             if (!current) onPick(s);
           },
           disabled: current,
           children: [
-            jsx6("span", { className: "h-2 w-2 rounded-full shrink-0", style: { backgroundColor: m.tone } }),
-            jsx6("span", { className: "flex-1", children: l }),
-            current ? jsx6("span", { className: "opacity-60", children: "✓" }) : null
+            jsx7("span", { className: "h-2 w-2 rounded-full shrink-0", style: { backgroundColor: m.tone } }),
+            jsx7("span", { className: "flex-1", children: l }),
+            current ? jsx7("span", { className: "opacity-60", children: "✓" }) : null
           ]
         }, s);
       })
@@ -3133,19 +3247,19 @@ function AttachmentBody({ att, data, i18n }) {
       type: attachmentMime(att.filename, data.content_type || att.content_type)
     }));
   }, [data, att.filename, att.content_type, kind]);
-  useEffect3(() => () => {
+  useEffect4(() => () => {
     if (url) URL.revokeObjectURL(url);
   }, [url]);
-  if (kind === "markdown") return jsx6(MessageTextContent, { media: false, text: data?.text || "" });
+  if (kind === "markdown") return jsx7(MessageTextContent, { media: false, text: data?.text || "" });
   if (kind === "text") {
-    return jsx6("pre", {
+    return jsx7("pre", {
       className: "m-0 whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed",
       children: data?.text || ""
     });
   }
-  if (!url) return jsx6("p", { className: "text-[11px] text-(--ui-text-quaternary)", children: i18n.previewFailed });
+  if (!url) return jsx7("p", { className: "text-[11px] text-(--ui-text-quaternary)", children: i18n.previewFailed });
   if (kind === "image") {
-    return jsx6("img", {
+    return jsx7("img", {
       src: url,
       alt: att.filename,
       // Centred and fitted: a large screenshot should be readable whole, not cropped.
@@ -3153,12 +3267,12 @@ function AttachmentBody({ att, data, i18n }) {
     });
   }
   if (kind === "pdf") {
-    return jsx6("iframe", { src: url, title: att.filename, className: "h-[75vh] w-full border-0 rounded" });
+    return jsx7("iframe", { src: url, title: att.filename, className: "h-[75vh] w-full border-0 rounded" });
   }
   if (kind === "html") {
-    return jsx6("iframe", { src: url, title: att.filename, sandbox: "", className: "h-[75vh] w-full border-0 rounded" });
+    return jsx7("iframe", { src: url, title: att.filename, sandbox: "", className: "h-[75vh] w-full border-0 rounded" });
   }
-  return jsx6("p", { className: "text-[11px] text-(--ui-text-quaternary)", children: i18n.previewFailed });
+  return jsx7("p", { className: "text-[11px] text-(--ui-text-quaternary)", children: i18n.previewFailed });
 }
 async function fetchAttachments(taskId, board) {
   const payload = await apiFetch(
@@ -3187,12 +3301,12 @@ async function downloadAttachment(taskId, board, att, i18n) {
 function priorityDisplay(priority) {
   const value = Number(priority);
   if (!Number.isFinite(value) || value <= 0) {
-    return jsx6("span", { className: "text-(--ui-text-quaternary)", children: "—" });
+    return jsx7("span", { className: "text-(--ui-text-quaternary)", children: "—" });
   }
-  return jsxs6("span", {
+  return jsxs7("span", {
     className: "inline-flex items-center gap-0.5 font-medium",
     style: { color: "#e0a13a" },
-    children: [jsx6(Codicon5, { name: "arrow-up", size: "0.65rem" }), String(value)]
+    children: [jsx7(Codicon6, { name: "arrow-up", size: "0.65rem" }), String(value)]
   });
 }
 function attachmentIconName(kind) {
@@ -3206,27 +3320,27 @@ function attachmentPreviewState(taskId, board, att, siblings) {
 }
 function AttachmentActions({ taskId, board, att, i18n, onPreview, iconSize }) {
   const size = iconSize || "0.7rem";
-  return jsxs6("div", { className: "flex shrink-0 items-center gap-0.5", children: [
-    previewKind(att.filename, att.content_type) ? jsx6(Button5, {
+  return jsxs7("div", { className: "flex shrink-0 items-center gap-0.5", children: [
+    previewKind(att.filename, att.content_type) ? jsx7(Button6, {
       size: "icon-xs",
       variant: "ghost",
       "aria-label": i18n.previewMarkdown(att.filename),
       title: i18n.previewMarkdown(att.filename),
       onClick: () => onPreview(att),
-      children: jsx6(Codicon5, { name: "eye", size })
+      children: jsx7(Codicon6, { name: "eye", size })
     }) : null,
-    jsx6(Button5, {
+    jsx7(Button6, {
       size: "icon-xs",
       variant: "ghost",
       "aria-label": i18n.downloadAttachment(att.filename),
       title: i18n.downloadAttachment(att.filename),
       onClick: () => void downloadAttachment(taskId, board, att, i18n),
-      children: jsx6(Codicon5, { name: "cloud-download", size })
+      children: jsx7(Codicon6, { name: "cloud-download", size })
     })
   ] });
 }
 function AttachmentLine({ taskId, board, att, i18n, onPreview, iconSize, hoverable }) {
-  return jsxs6("li", {
+  return jsxs7("li", {
     className: cn3(
       "flex min-w-0 items-center gap-1.5 text-[11px] text-(--ui-text-secondary)",
       hoverable && "rounded px-2 py-1 hover:bg-(--chrome-action-hover)"
@@ -3234,7 +3348,7 @@ function AttachmentLine({ taskId, board, att, i18n, onPreview, iconSize, hoverab
     children: [
       // The name IS the gesture: clicked, it opens the preview — when the webview can show the
       // type. Otherwise it stays plain text rather than pretending to be a link.
-      previewKind(att.filename, att.content_type) ? jsx6("button", {
+      previewKind(att.filename, att.content_type) ? jsx7("button", {
         type: "button",
         className: cn3(
           "min-w-0 flex-1 truncate border-0 bg-transparent p-0 text-left cursor-pointer",
@@ -3244,7 +3358,7 @@ function AttachmentLine({ taskId, board, att, i18n, onPreview, iconSize, hoverab
         "aria-label": i18n.previewMarkdown(att.filename),
         onClick: () => onPreview(att),
         children: att.filename
-      }) : jsx6("button", {
+      }) : jsx7("button", {
         // Not previewable: the name is still a gesture, and the only useful one is the
         // download. The tooltip says so instead of promising a preview that cannot happen.
         type: "button",
@@ -3257,12 +3371,12 @@ function AttachmentLine({ taskId, board, att, i18n, onPreview, iconSize, hoverab
         onClick: () => void downloadAttachment(taskId, board, att, i18n),
         children: att.filename
       }),
-      jsx6(AttachmentActions, { taskId, board, att, i18n, onPreview, iconSize })
+      jsx7(AttachmentActions, { taskId, board, att, i18n, onPreview, iconSize })
     ]
   }, att.id);
 }
 function AttachmentMenu({ taskId, board, count, i18n, onPreview, className }) {
-  const [wanted, setWanted] = useState4(false);
+  const [wanted, setWanted] = useState5(false);
   const query = useQuery2({
     queryKey: ["kanban-gantt", "attachments", taskId, board],
     queryFn: () => fetchAttachments(taskId, board),
@@ -3271,11 +3385,11 @@ function AttachmentMenu({ taskId, board, count, i18n, onPreview, className }) {
   if (!(Number(count) > 0)) return null;
   const attachments = query.data || [];
   const countLabel = i18n.attachments(count);
-  const triggerBody = jsx6(Codicon5, { name: "attach", size: "0.8rem" });
-  return jsxs6(DropdownMenu3, { children: [
-    jsx6(DropdownMenuTrigger3, {
+  const triggerBody = jsx7(Codicon6, { name: "attach", size: "0.8rem" });
+  return jsxs7(DropdownMenu3, { children: [
+    jsx7(DropdownMenuTrigger3, {
       asChild: true,
-      children: jsx6("button", {
+      children: jsx7("button", {
         type: "button",
         className: cn3(
           "shrink-0 inline-flex items-center justify-center rounded p-0.5 border-0 bg-transparent cursor-pointer",
@@ -3295,22 +3409,22 @@ function AttachmentMenu({ taskId, board, count, i18n, onPreview, className }) {
         children: triggerBody
       })
     }),
-    jsxs6(DropdownMenuContent3, {
+    jsxs7(DropdownMenuContent3, {
       align: "end",
       className: "min-w-[17rem] p-1 text-xs",
       children: [
-        jsx6("div", {
+        jsx7("div", {
           className: "px-2 py-1 text-[10px] uppercase font-semibold text-(--ui-text-tertiary)",
           children: countLabel
         }),
         // The list arrives on demand: say so rather than showing an empty menu.
-        query.isLoading ? jsx6("div", { className: "grid h-10 place-items-center", children: jsx6(Loader, {}) }) : query.isError ? jsx6("p", {
+        query.isLoading ? jsx7("div", { className: "grid h-10 place-items-center", children: jsx7(Loader, {}) }) : query.isError ? jsx7("p", {
           className: "px-2 py-1 text-[11px] text-(--ui-text-quaternary)",
           children: i18n.previewFailed
-        }) : jsx6("ul", {
+        }) : jsx7("ul", {
           className: "flex flex-col gap-0.5",
           children: attachments.map(
-            (att) => jsx6(AttachmentLine, {
+            (att) => jsx7(AttachmentLine, {
               taskId,
               board,
               att,
@@ -3331,7 +3445,7 @@ function AttachmentPreview({ taskId, board, att, siblings, i18n, onClose, onNavi
   });
   const list = siblings && siblings.length ? siblings : [att];
   const index = Math.max(0, list.findIndex((item) => item.id === att.id));
-  useEffect3(() => {
+  useEffect4(() => {
     if (list.length < 2) return void 0;
     const onKey = (event) => {
       if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
@@ -3346,71 +3460,71 @@ function AttachmentPreview({ taskId, board, att, siblings, i18n, onClose, onNavi
   }, [list, index, onNavigate]);
   const kind = previewKind(att.filename, att.content_type);
   const titleIcon = attachmentIconName(kind);
-  return jsx6(Dialog4, {
+  return jsx7(Dialog5, {
     open: true,
     onOpenChange: (next) => {
       if (!next) onClose();
     },
-    children: jsxs6(DialogContent4, {
+    children: jsxs7(DialogContent5, {
       // Room to read in: a wide document, a large image. The old box was a keyhole for both,
       // and a fixed height rather than a viewport one.
       className: "flex h-[92vh] w-[min(92rem,96vw)] max-w-none flex-col overflow-hidden p-0",
       children: [
         // Header: the file's icon and name, and NOTHING else. Keeping the navigation out of
         // this row is what stops it from colliding with the dialog's own close button.
-        jsxs6("div", {
+        jsxs7("div", {
           className: "flex shrink-0 items-center gap-2 border-b border-(--ui-stroke-tertiary) px-4 py-2.5 pr-12",
           children: [
-            jsx6(Codicon5, { name: titleIcon, size: "0.85rem", className: "shrink-0 text-(--ui-text-tertiary)" }),
-            jsx6(DialogTitle4, {
+            jsx7(Codicon6, { name: titleIcon, size: "0.85rem", className: "shrink-0 text-(--ui-text-tertiary)" }),
+            jsx7(DialogTitle5, {
               className: "min-w-0 flex-1 truncate text-[12px] font-medium",
               children: i18n.previewTitle(att.filename)
             })
           ]
         }),
-        jsx6("div", {
+        jsx7("div", {
           className: "min-h-0 flex-1 overflow-auto px-4 py-3",
-          children: query.isLoading ? jsx6("div", { className: "grid h-24 place-items-center", children: jsx6(Loader, {}) }) : query.isError || !query.data ? jsx6("p", { className: "text-[11px] text-(--ui-text-quaternary)", children: i18n.previewFailed }) : jsx6(AttachmentBody, { att, data: query.data, i18n })
+          children: query.isLoading ? jsx7("div", { className: "grid h-24 place-items-center", children: jsx7(Loader, {}) }) : query.isError || !query.data ? jsx7("p", { className: "text-[11px] text-(--ui-text-quaternary)", children: i18n.previewFailed }) : jsx7(AttachmentBody, { att, data: query.data, i18n })
         }),
         // The toolbar: navigation on the left, the file's own action on the right. A real bar
         // of its own — the arrows used to float over the header and crowd the close button.
-        jsxs6("div", {
+        jsxs7("div", {
           className: "flex shrink-0 items-center gap-1 border-t border-(--ui-stroke-tertiary) px-3 py-1.5",
           children: [
             // Nothing at all when the task has a single file: no empty strip, no dead arrows.
-            list.length > 1 ? jsxs6("div", { className: "flex items-center gap-0.5", children: [
-              jsx6(Button5, {
+            list.length > 1 ? jsxs7("div", { className: "flex items-center gap-0.5", children: [
+              jsx7(Button6, {
                 size: "icon-xs",
                 variant: "ghost",
                 "aria-label": i18n.previousAttachment,
                 title: i18n.previousAttachment,
                 disabled: index === 0,
                 onClick: () => onNavigate(list[(index - 1 + list.length) % list.length]),
-                children: jsx6(Codicon5, { name: "chevron-left", size: "0.85rem" })
+                children: jsx7(Codicon6, { name: "chevron-left", size: "0.85rem" })
               }),
-              jsx6("span", {
+              jsx7("span", {
                 className: "px-1 text-[10px] tabular-nums text-(--ui-text-tertiary)",
                 children: i18n.attachmentPosition(index + 1, list.length)
               }),
-              jsx6(Button5, {
+              jsx7(Button6, {
                 size: "icon-xs",
                 variant: "ghost",
                 "aria-label": i18n.nextAttachment,
                 title: i18n.nextAttachment,
                 disabled: index === list.length - 1,
                 onClick: () => onNavigate(list[(index + 1) % list.length]),
-                children: jsx6(Codicon5, { name: "chevron-right", size: "0.85rem" })
+                children: jsx7(Codicon6, { name: "chevron-right", size: "0.85rem" })
               })
             ] }) : null,
-            jsx6("div", {
+            jsx7("div", {
               className: "ml-auto flex items-center gap-0.5",
-              children: jsx6(Button5, {
+              children: jsx7(Button6, {
                 size: "icon-xs",
                 variant: "ghost",
                 "aria-label": i18n.downloadAttachment(att.filename),
                 title: i18n.downloadAttachment(att.filename),
                 onClick: () => void downloadAttachment(taskId, board, att, i18n),
-                children: jsx6(Codicon5, { name: "cloud-download", size: "0.8rem" })
+                children: jsx7(Codicon6, { name: "cloud-download", size: "0.8rem" })
               })
             })
           ]
@@ -3421,13 +3535,13 @@ function AttachmentPreview({ taskId, board, att, siblings, i18n, onClose, onNavi
 }
 function AttachmentsSection({ taskId, board, attachments, i18n, onPreview }) {
   if (!attachments || !attachments.length) return null;
-  return jsxs6("div", { className: "flex flex-col gap-1", children: [
-    jsx6("div", {
+  return jsxs7("div", { className: "flex flex-col gap-1", children: [
+    jsx7("div", {
       className: "text-[10px] uppercase font-semibold text-(--ui-text-tertiary)",
       children: i18n.attachments(attachments.length)
     }),
-    jsx6("ul", { className: "flex flex-col gap-0.5", children: attachments.map(
-      (att) => jsx6(AttachmentLine, {
+    jsx7("ul", { className: "flex flex-col gap-0.5", children: attachments.map(
+      (att) => jsx7(AttachmentLine, {
         taskId,
         board,
         att,
@@ -3445,8 +3559,8 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
   const queryClient = useQueryClient2();
   const scrollContainerRef = useRef2(null);
   const prevTaskIdRef = useRef2(null);
-  const [moveBoardOpen, setMoveBoardOpen] = useState4(false);
-  const [previewAtt, setPreviewAtt] = useState4(null);
+  const [moveBoardOpen, setMoveBoardOpen] = useState5(false);
+  const [previewAtt, setPreviewAtt] = useState5(null);
   const shownBoard = board;
   const moveMutation = useMutation({
     mutationFn: (toBoard) => apiFetch(`/tasks/${encodeURIComponent(shownId)}/move?board=${encodeURIComponent(board || "")}`, {
@@ -3460,8 +3574,8 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
       onClose();
     }
   });
-  const [descOwner, setDescOwner] = useState4(null);
-  const [descDraft, setDescDraft] = useState4("");
+  const [descOwner, setDescOwner] = useState5(null);
+  const [descDraft, setDescDraft] = useState5("");
   const shownId = descOwner || taskId;
   const switchResolvedRef = useRef2(false);
   const { data, isLoading, isError, refetch } = useQuery2({
@@ -3469,7 +3583,7 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
     queryFn: () => fetchTask(shownId, board),
     enabled: Boolean(shownId)
   });
-  useEffect3(() => {
+  useEffect4(() => {
     if (shownId && prevTaskIdRef.current !== shownId) {
       prevTaskIdRef.current = shownId;
       if (scrollContainerRef.current) {
@@ -3477,11 +3591,11 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
       }
     }
   }, [shownId]);
-  const [comment, setComment] = useState4("");
-  const [runsOpen, setRunsOpen] = useState4(false);
-  const [commentsOpen, setCommentsOpen] = useState4(true);
-  const [showAllComments, setShowAllComments] = useState4(false);
-  const [pendingUnlink, setPendingUnlink] = useState4(null);
+  const [comment, setComment] = useState5("");
+  const [runsOpen, setRunsOpen] = useState5(false);
+  const [commentsOpen, setCommentsOpen] = useState5(true);
+  const [showAllComments, setShowAllComments] = useState5(false);
+  const [pendingUnlink, setPendingUnlink] = useState5(null);
   const relations = useMemo2(() => relationsOf(tasks, shownId), [tasks, shownId]);
   const statusMutation = useMutation({
     mutationFn: (payload) => apiFetch(
@@ -3515,6 +3629,19 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
     },
     onError: (error) => toast("error", String(error?.message || error))
   });
+  const [wsOpen, setWsOpen] = useState5(false);
+  const workspaceMutation = useMutation({
+    mutationFn: ({ kind, path, moveToReady }) => apiFetch(
+      `/tasks/${encodeURIComponent(shownId)}/workspace${board ? `?board=${encodeURIComponent(board)}` : ""}`,
+      { method: "PATCH", body: { kind, path, move_to_ready: moveToReady } }
+    ),
+    onSuccess: () => {
+      void refetch();
+      void queryClient.invalidateQueries({ queryKey: ["kanban-gantt", "gantt"] });
+      toast("success", i18n.changeWorkspaceDone);
+    },
+    onError: (error) => toast("error", String(error?.message || error))
+  });
   const descriptionMutation = useMutation({
     mutationFn: (body) => apiFetch(
       `/tasks/${encodeURIComponent(shownId)}/description${board ? `?board=${encodeURIComponent(board)}` : ""}`,
@@ -3529,7 +3656,7 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
   });
   const descDirty = Boolean(descOwner) && descDraft !== (data?.task?.body || "");
   const descSwitchPending = Boolean(descOwner) && descOwner !== taskId && descDirty;
-  useEffect3(() => {
+  useEffect4(() => {
     if (!descOwner || descOwner === taskId || descDirty) return;
     setDescOwner(null);
     setDescDraft("");
@@ -3550,7 +3677,7 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
   const drawerName = drawerTitle.rest || titleText(data?.task?.title) || i18n.untitled;
   const showPrefixTags = useValue2($titlePrefixTags);
   const inner = [
-    jsx6(ResizeHandle, {
+    jsx7(ResizeHandle, {
       get: () => $drawerW.get(),
       set: (w) => $drawerW.set(w),
       min: DRAWER_W_MIN,
@@ -3560,17 +3687,17 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
       growDirection: "left"
     }),
     // Pinned top section: header, actions and title with bottom separator
-    jsxs6("div", {
+    jsxs7("div", {
       className: "flex flex-col gap-2 pb-3 border-b border-(--ui-stroke-tertiary) shrink-0",
       children: [
         // Top row: status, assignee, task id, [...] menu, close
-        jsxs6("div", {
+        jsxs7("div", {
           className: "flex items-center justify-between gap-1.5",
           children: [
-            jsxs6("div", { className: "flex flex-wrap items-center gap-1.5 min-w-0", children: [
+            jsxs7("div", { className: "flex flex-wrap items-center gap-1.5 min-w-0", children: [
               // Docking the panel beside the gantt only means something for the
               // panel: in the modal there is nothing to dock or undock.
-              detailModal ? null : jsx6(Button5, { size: "icon-xs", variant: "ghost", onClick: onToggleDock, "aria-label": docked ? i18n.undockDrawer : i18n.dockDrawer, title: docked ? i18n.undockDrawer : i18n.dockDrawer, children: docked ? "»" : "«" }),
+              detailModal ? null : jsx7(Button6, { size: "icon-xs", variant: "ghost", onClick: onToggleDock, "aria-label": docked ? i18n.undockDrawer : i18n.dockDrawer, title: docked ? i18n.undockDrawer : i18n.dockDrawer, children: docked ? "»" : "«" }),
               StatusBadge({
                 status: data?.task?.status,
                 disabled: statusMutation.isPending,
@@ -3579,69 +3706,69 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
                   if (action) statusMutation.mutate({ action });
                 }
               }),
-              jsx6(AssigneeBadge, {
+              jsx7(AssigneeBadge, {
                 assignee: data?.task?.assignee,
                 assignees,
                 disabled: assignMutation.isPending,
                 onAssign: (profile) => assignMutation.mutate(profile)
               }),
-              jsx6("span", {
+              jsx7("span", {
                 className: "text-[11px] font-mono text-(--ui-text-quaternary) hover:text-(--ui-text-secondary) cursor-help select-all",
                 title: i18n.copyHint(shownId),
                 children: shortId(shownId)
               })
             ] }),
-            jsxs6("div", { className: "flex items-center gap-1 shrink-0", children: [
-              jsxs6(DropdownMenu3, { children: [
-                jsx6(DropdownMenuTrigger3, {
+            jsxs7("div", { className: "flex items-center gap-1 shrink-0", children: [
+              jsxs7(DropdownMenu3, { children: [
+                jsx7(DropdownMenuTrigger3, {
                   asChild: true,
-                  children: jsx6("button", {
+                  children: jsx7("button", {
                     type: "button",
                     className: "inline-flex items-center justify-center rounded-md p-1 hover:bg-(--chrome-action-hover) cursor-pointer text-(--ui-text-secondary) border-0 bg-transparent",
                     "aria-label": i18n.actionsMenu,
-                    children: jsx6(Codicon5, { name: "ellipsis", size: "0.9rem" })
+                    children: jsx7(Codicon6, { name: "ellipsis", size: "0.9rem" })
                   })
                 }),
-                jsxs6(DropdownMenuContent3, {
+                jsxs7(DropdownMenuContent3, {
                   align: "end",
                   className: "min-w-[11rem] p-1 text-xs",
                   children: [
-                    jsx6(DropdownMenuItem3, {
+                    jsx7(DropdownMenuItem3, {
                       className: "flex items-center gap-2 px-3 py-1.5",
                       onClick: () => void navigator.clipboard.writeText(shownId),
                       children: i18n.copyTaskId
                     }),
-                    jsx6(DropdownMenuItem3, {
+                    jsx7(DropdownMenuItem3, {
                       className: "flex items-center gap-2 px-3 py-1.5",
                       onClick: () => {
                         if (data?.task?.title) void navigator.clipboard.writeText(data.task.title);
                       },
                       children: i18n.copyTitle
                     }),
-                    jsx6(DropdownMenuSeparator3, {}),
+                    jsx7(DropdownMenuSeparator3, {}),
                     // Creation verb reachable from a task: the new task starts
                     // as a child of this one.
-                    jsx6(DropdownMenuItem3, {
+                    jsx7(DropdownMenuItem3, {
                       className: "flex items-center gap-2 px-3 py-1.5",
                       onClick: () => $newTask.set({ parentId: shownId }),
-                      children: jsxs6("span", { className: "flex items-center gap-2", children: [
-                        jsx6(Codicon5, { name: "add", size: "0.85rem" }),
+                      children: jsxs7("span", { className: "flex items-center gap-2", children: [
+                        jsx7(Codicon6, { name: "add", size: "0.85rem" }),
                         i18n.createSubtask
                       ] })
                     }),
                     // Keyboard-reachable twin of the drag & drop: opens the
                     // page's task picker for this task.
-                    jsx6(DropdownMenuItem3, {
+                    jsx7(DropdownMenuItem3, {
                       className: "flex items-center gap-2 px-3 py-1.5",
                       onClick: () => $moveUnderId.set(shownId),
-                      children: jsxs6("span", { className: "flex items-center gap-2", children: [
-                        jsx6(Codicon5, { name: "move", size: "0.85rem" }),
+                      children: jsxs7("span", { className: "flex items-center gap-2", children: [
+                        jsx7(Codicon6, { name: "move", size: "0.85rem" }),
                         i18n.moveUnder
                       ] })
                     }),
                     // Cross-board move: opens the board-picker dialog (with
                     // its own confirmation chain). Requires another board.
-                    jsx6(DropdownMenuItem3, {
+                    jsx7(DropdownMenuItem3, {
                       className: "flex items-center gap-2 px-3 py-1.5",
                       onClick: () => {
                         const others = boards.filter((b) => b.slug !== shownBoard);
@@ -3651,20 +3778,30 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
                         }
                         setMoveBoardOpen(true);
                       },
-                      children: jsxs6("span", { className: "flex items-center gap-2", children: [
-                        jsx6(Codicon5, { name: "arrow-circle-right", size: "0.85rem" }),
+                      children: jsxs7("span", { className: "flex items-center gap-2", children: [
+                        jsx7(Codicon6, { name: "arrow-circle-right", size: "0.85rem" }),
                         i18n.moveToBoard
                       ] })
                     }),
-                    more.length ? jsx6(DropdownMenuSeparator3, {}) : null,
-                    more.map((a) => jsx6(DropdownMenuItem3, {
+                    // Change the task's workspace kind/path — most often back
+                    // to scratch when a worktree card is stuck.
+                    jsx7(DropdownMenuItem3, {
+                      className: "flex items-center gap-2 px-3 py-1.5",
+                      onClick: () => setWsOpen(true),
+                      children: jsxs7("span", { className: "flex items-center gap-2", children: [
+                        jsx7(Codicon6, { name: "folder-opened", size: "0.85rem" }),
+                        i18n.changeWorkspace
+                      ] })
+                    }),
+                    more.length ? jsx7(DropdownMenuSeparator3, {}) : null,
+                    more.map((a) => jsx7(DropdownMenuItem3, {
                       key: a,
                       className: "flex items-center gap-2 px-3 py-1.5",
                       onClick: () => statusMutation.mutate({ action: a }),
                       children: actionLabel(a)
                     })),
-                    jsx6(DropdownMenuSeparator3, {}),
-                    jsx6(DropdownMenuItem3, {
+                    jsx7(DropdownMenuSeparator3, {}),
+                    jsx7(DropdownMenuItem3, {
                       className: "flex items-center gap-2 px-3 py-1.5 text-red-500 hover:bg-red-500/10",
                       onClick: () => {
                         if (confirm(i18n.confirmDelete(shownId))) {
@@ -3680,22 +3817,22 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
               // Same detail, two presentations: the panel beside the gantt or a
               // centred modal. The switch sits next to the close button — where a
               // window-level control belongs — and its icon shows which way it goes.
-              jsx6(Button5, {
+              jsx7(Button6, {
                 size: "icon-xs",
                 variant: "ghost",
                 onClick: () => $detailModal.set(!detailModal),
                 "aria-label": detailModal ? i18n.dockDetail : i18n.openInModal,
                 title: detailModal ? i18n.dockDetail : i18n.openInModal,
-                children: jsx6(Codicon5, { name: detailModal ? "screen-normal" : "screen-full", size: "0.75rem" })
+                children: jsx7(Codicon6, { name: detailModal ? "screen-normal" : "screen-full", size: "0.75rem" })
               }),
-              jsx6(Button5, { size: "icon-xs", variant: "ghost", onClick: onClose, "aria-label": i18n.close, children: "✕" })
+              jsx7(Button6, { size: "icon-xs", variant: "ghost", onClick: onClose, "aria-label": i18n.close, children: "✕" })
             ] })
           ]
         }),
         // Primary actions bar placed ABOVE the title
-        (matrix.primary || []).length ? jsxs6("div", { className: "flex flex-wrap items-center gap-1.5 py-0.5", children: [
-          jsx6("span", { className: "text-[10px] uppercase font-semibold text-(--ui-text-tertiary) mr-1", children: i18n.action }),
-          (matrix.primary || []).map((a) => jsx6(Button5, {
+        (matrix.primary || []).length ? jsxs7("div", { className: "flex flex-wrap items-center gap-1.5 py-0.5", children: [
+          jsx7("span", { className: "text-[10px] uppercase font-semibold text-(--ui-text-tertiary) mr-1", children: i18n.action }),
+          (matrix.primary || []).map((a) => jsx7(Button6, {
             key: a,
             size: "xs",
             disabled: statusMutation.isPending,
@@ -3705,10 +3842,10 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
         ] }) : null,
         // Title kept always visible — verbatim, with the prefix as a tag only when
         // the reader asked for tags.
-        jsxs6("div", {
+        jsxs7("div", {
           className: "flex flex-wrap items-start gap-1.5 text-base font-semibold leading-snug",
           children: [
-            showPrefixTags && drawerTitle.prefix ? jsx6("span", {
+            showPrefixTags && drawerTitle.prefix ? jsx7("span", {
               className: "shrink-0 rounded-sm font-semibold",
               style: {
                 padding: "0 4px",
@@ -3720,13 +3857,13 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
               },
               children: drawerTitle.prefix
             }) : null,
-            jsx6("span", { className: "min-w-0", children: drawerName })
+            jsx7("span", { className: "min-w-0", children: drawerName })
           ]
         })
       ]
     }),
     // Scrollable content underneath the pinned header + title
-    isLoading ? jsx6("div", { className: "py-8 flex justify-center", children: jsx6(Loader, {}) }) : isError ? jsx6(ErrorState, { title: i18n.taskUnreadable, description: i18n.taskUnreadableDesc }) : jsxs6("div", { ref: scrollContainerRef, className: "flex-1 min-h-0 overflow-y-auto flex flex-col gap-3 pt-1", children: [
+    isLoading ? jsx7("div", { className: "py-8 flex justify-center", children: jsx7(Loader, {}) }) : isError ? jsx7(ErrorState, { title: i18n.taskUnreadable, description: i18n.taskUnreadableDesc }) : jsxs7("div", { ref: scrollContainerRef, className: "flex-1 min-h-0 overflow-y-auto flex flex-col gap-3 pt-1", children: [
       // 0. Relations — parents (removable, behind a confirmation) and
       //    children (read-only for now: removing that link means
       //    re-parenting the child itself). Clicking a name opens that
@@ -3735,7 +3872,7 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
       //    attachments, so this block yields to it rather than repeating them.
       // Parents only when there are some, like the children below: an empty relation block
       // is noise in every mode.
-      detailModal || relations.parents.length === 0 ? null : jsx6(TaskRelations, {
+      detailModal || relations.parents.length === 0 ? null : jsx7(TaskRelations, {
         heading: i18n.parents,
         tasks: relations.parents,
         onOpen: (id) => $openTaskId.set(id),
@@ -3749,7 +3886,7 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
       }),
       // Children only when there are some: "no children" on every leaf task is noise, and
       // most tasks are leaves. Parents keep their empty state, which is informative.
-      detailModal || relations.children.length === 0 ? null : jsx6(TaskRelations, {
+      detailModal || relations.children.length === 0 ? null : jsx7(TaskRelations, {
         heading: i18n.children,
         tasks: relations.children,
         onOpen: (id) => $openTaskId.set(id),
@@ -3759,10 +3896,10 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
       // no description yet can be given one; the pencil at the right of the
       // label mirrors the reference kanban drawer's DescriptionSection, and
       // the editor shows the raw markdown with an explicit Save.
-      jsxs6("div", { className: "flex flex-col gap-1", children: [
-        jsxs6("div", { className: "flex items-center justify-between gap-2", children: [
-          jsx6("div", { className: "text-[10px] uppercase font-semibold text-(--ui-text-tertiary)", children: i18n.description }),
-          jsx6(Button5, {
+      jsxs7("div", { className: "flex flex-col gap-1", children: [
+        jsxs7("div", { className: "flex items-center justify-between gap-2", children: [
+          jsx7("div", { className: "text-[10px] uppercase font-semibold text-(--ui-text-tertiary)", children: i18n.description }),
+          jsx7(Button6, {
             variant: "ghost",
             size: "icon-xs",
             "aria-label": descOwner ? i18n.cancelEdit : i18n.editDescription,
@@ -3776,17 +3913,17 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
                 setDescDraft(data?.task?.body || "");
               }
             },
-            children: jsx6(Codicon5, { name: descOwner ? "close" : "edit", size: "0.75rem" })
+            children: jsx7(Codicon6, { name: descOwner ? "close" : "edit", size: "0.75rem" })
           })
         ] }),
-        descOwner ? jsxs6("div", { className: "flex flex-col gap-1.5", children: [
-          jsx6(Textarea, {
+        descOwner ? jsxs7("div", { className: "flex flex-col gap-1.5", children: [
+          jsx7(Textarea, {
             className: "min-h-24 text-[11px]",
             value: descDraft,
             disabled: descriptionMutation.isPending,
             onChange: (event) => setDescDraft(event.target.value)
           }),
-          jsx6(Button5, {
+          jsx7(Button6, {
             className: "self-end",
             size: "xs",
             variant: "secondary",
@@ -3794,32 +3931,32 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
             onClick: () => descriptionMutation.mutate(descDraft),
             children: i18n.save
           })
-        ] }) : data?.task?.body ? jsx6("div", {
+        ] }) : data?.task?.body ? jsx7("div", {
           className: "border border-(--ui-stroke-tertiary) rounded p-2 bg-(--ui-bg-subtle, transparent)",
-          children: jsx6(MessageTextContent, { media: false, text: data.task.body })
-        }) : jsx6("p", { className: "text-[11px] text-(--ui-text-quaternary)", children: i18n.noDescription })
+          children: jsx7(MessageTextContent, { media: false, text: data.task.body })
+        }) : jsx7("p", { className: "text-[11px] text-(--ui-text-quaternary)", children: i18n.noDescription })
       ] }),
       // 1b. Attachments and the priority line, for the DOCKED detail and its panel: in the
       // modal both belong to the right-hand column instead, so this block yields to it
       // rather than duplicating them in the body.
-      detailModal ? null : jsx6(AttachmentsSection, {
+      detailModal ? null : jsx7(AttachmentsSection, {
         taskId: shownId,
         board,
         i18n,
         attachments: data?.task?.attachments || [],
         onPreview: (att) => setPreviewAtt(att)
       }),
-      detailModal ? null : jsxs6("div", {
+      detailModal ? null : jsxs7("div", {
         className: "flex flex-col gap-0.5",
         children: [
-          jsx6("div", {
+          jsx7("div", {
             className: "text-[10px] uppercase font-semibold text-(--ui-text-tertiary)",
             children: i18n.metaPriority
           }),
           priorityDisplay(data?.task?.priority)
         ]
       }),
-      previewAtt ? jsx6(AttachmentPreview, {
+      previewAtt ? jsx7(AttachmentPreview, {
         taskId: shownId,
         board,
         i18n,
@@ -3830,39 +3967,39 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
         onClose: () => setPreviewAtt(null)
       }) : null,
       // 2. Result (no max-h clamp)
-      data?.task?.result ? jsxs6("div", { className: "flex flex-col gap-1", children: [
-        jsx6("div", { className: "text-[10px] uppercase font-semibold text-(--ui-text-tertiary)", children: i18n.result }),
-        jsx6("div", {
+      data?.task?.result ? jsxs7("div", { className: "flex flex-col gap-1", children: [
+        jsx7("div", { className: "text-[10px] uppercase font-semibold text-(--ui-text-tertiary)", children: i18n.result }),
+        jsx7("div", {
           className: "border border-(--ui-stroke-tertiary) rounded p-2 bg-(--ui-bg-subtle, transparent)",
-          children: jsx6(MessageTextContent, { media: false, text: data.task.result })
+          children: jsx7(MessageTextContent, { media: false, text: data.task.result })
         })
       ] }) : null,
       // 3. Latest summary (highlighted when blocked or done/completed)
-      data?.task?.latest_summary ? jsxs6("div", { className: "flex flex-col gap-1", children: [
-        jsx6("div", { className: "text-[10px] uppercase font-semibold text-(--ui-text-tertiary)", children: i18n.latestSummary }),
-        jsx6("div", {
+      data?.task?.latest_summary ? jsxs7("div", { className: "flex flex-col gap-1", children: [
+        jsx7("div", { className: "text-[10px] uppercase font-semibold text-(--ui-text-tertiary)", children: i18n.latestSummary }),
+        jsx7("div", {
           className: cn3(
             "rounded p-2.5 transition-colors",
             data?.task?.status === "blocked" ? "border border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300" : data?.task?.status === "done" || data?.task?.status === "archived" ? "border border-emerald-500/35 bg-emerald-500/10" : "border border-(--ui-stroke-tertiary) bg-(--ui-bg-subtle, transparent)"
           ),
-          children: jsx6(MessageTextContent, { media: false, text: data.task.latest_summary })
+          children: jsx7(MessageTextContent, { media: false, text: data.task.latest_summary })
         })
       ] }) : null,
       // 4. Run history (Collapsible section, collapsed by default, no internal scrollbar)
-      (data?.task?.runs || []).length ? jsxs6("div", { className: "border-t border-(--ui-stroke-tertiary) pt-2 flex flex-col gap-1.5", children: [
-        jsxs6("button", {
+      (data?.task?.runs || []).length ? jsxs7("div", { className: "border-t border-(--ui-stroke-tertiary) pt-2 flex flex-col gap-1.5", children: [
+        jsxs7("button", {
           type: "button",
           className: "flex items-center justify-between w-full text-left py-1 px-1 -mx-1 rounded hover:bg-(--chrome-action-hover) cursor-pointer border-0 bg-transparent text-(--ui-text-primary)",
           onClick: () => setRunsOpen((o) => !o),
           children: [
-            jsxs6("div", { className: "flex items-center gap-1.5", children: [
-              jsx6("span", { className: "text-[10px] text-(--ui-text-tertiary) select-none", children: runsOpen ? "▼" : "▶" }),
-              jsx6("span", { className: "text-[10px] uppercase font-semibold text-(--ui-text-tertiary)", children: i18n.runs(data.task.runs.length) })
+            jsxs7("div", { className: "flex items-center gap-1.5", children: [
+              jsx7("span", { className: "text-[10px] text-(--ui-text-tertiary) select-none", children: runsOpen ? "▼" : "▶" }),
+              jsx7("span", { className: "text-[10px] uppercase font-semibold text-(--ui-text-tertiary)", children: i18n.runs(data.task.runs.length) })
             ] }),
-            jsx6("span", { className: "text-[10px] text-(--ui-text-quaternary)", children: runsOpen ? i18n.hide : i18n.show })
+            jsx7("span", { className: "text-[10px] text-(--ui-text-quaternary)", children: runsOpen ? i18n.hide : i18n.show })
           ]
         }),
-        runsOpen ? jsx6("div", { className: "flex flex-col gap-2 pt-1", children: data.task.runs.map((r, i) => {
+        runsOpen ? jsx7("div", { className: "flex flex-col gap-2 pt-1", children: data.task.runs.map((r, i) => {
           const failed = ["crashed", "failed", "timed_out", "gave_up"].includes(r.outcome || r.status);
           const isDiffProfile = r.profile && data?.task?.assignee && r.profile !== data.task.assignee;
           const durationStr = (() => {
@@ -3876,21 +4013,21 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
             return m > 0 ? `${h}h ${m}m` : `${h}h`;
           })();
           const dateStr = r.started_at ? new Intl.DateTimeFormat(void 0, { dateStyle: "medium", timeStyle: "short" }).format(new Date(r.started_at * 1e3)) : "";
-          return jsxs6("div", {
+          return jsxs7("div", {
             key: r.id || i,
             className: "flex flex-col gap-1 text-[11px] border border-(--ui-stroke-tertiary) rounded p-2 bg-(--ui-bg-subtle, transparent)",
             children: [
-              jsxs6("div", { className: "flex flex-wrap items-center gap-1.5 text-[10px]", children: [
-                jsx6(Badge, { size: "xs", variant: failed ? "destructive" : r.ended_at ? "muted" : "secondary", children: r.outcome || r.status || "run" }),
-                r.profile ? jsxs6("span", { className: cn3("font-medium", isDiffProfile ? "text-amber-500 font-semibold" : "text-(--ui-text-secondary)"), children: [
+              jsxs7("div", { className: "flex flex-wrap items-center gap-1.5 text-[10px]", children: [
+                jsx7(Badge, { size: "xs", variant: failed ? "destructive" : r.ended_at ? "muted" : "secondary", children: r.outcome || r.status || "run" }),
+                r.profile ? jsxs7("span", { className: cn3("font-medium", isDiffProfile ? "text-amber-500 font-semibold" : "text-(--ui-text-secondary)"), children: [
                   "👤 ",
                   r.profile,
-                  isDiffProfile ? jsx6("span", { className: "text-[9px] text-(--ui-text-quaternary) ml-1", children: i18n.reassigned }) : null
+                  isDiffProfile ? jsx7("span", { className: "text-[9px] text-(--ui-text-quaternary) ml-1", children: i18n.reassigned }) : null
                 ] }) : null,
-                durationStr ? jsx6("span", { className: "text-(--ui-text-tertiary)", children: `⏱ ${durationStr}` }) : null,
-                dateStr ? jsx6("span", { className: "text-(--ui-text-quaternary) ml-auto text-[9.5px]", children: dateStr }) : null
+                durationStr ? jsx7("span", { className: "text-(--ui-text-tertiary)", children: `⏱ ${durationStr}` }) : null,
+                dateStr ? jsx7("span", { className: "text-(--ui-text-quaternary) ml-auto text-[9.5px]", children: dateStr }) : null
               ] }),
-              r.summary ? jsx6("div", { className: "mt-1 pt-1 border-t border-(--ui-stroke-tertiary)/50", children: jsx6(MessageTextContent, { media: false, text: r.summary }) }) : null
+              r.summary ? jsx7("div", { className: "mt-1 pt-1 border-t border-(--ui-stroke-tertiary)/50", children: jsx7(MessageTextContent, { media: false, text: r.summary }) }) : null
             ]
           });
         }) }) : null
@@ -3901,8 +4038,8 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
         const totalComments = commentsList.length;
         const visibleComments = showAllComments ? commentsList : commentsList.slice(-3);
         const hiddenCount = totalComments - visibleComments.length;
-        return jsxs6("div", { className: "border-t border-(--ui-stroke-tertiary) pt-2 flex flex-col gap-1.5", children: [
-          jsxs6("button", {
+        return jsxs7("div", { className: "border-t border-(--ui-stroke-tertiary) pt-2 flex flex-col gap-1.5", children: [
+          jsxs7("button", {
             type: "button",
             className: "flex items-center justify-between w-full text-left py-1 px-1 -mx-1 rounded hover:bg-(--chrome-action-hover) cursor-pointer border-0 bg-transparent text-(--ui-text-primary)",
             onClick: () => {
@@ -3912,15 +4049,15 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
               });
             },
             children: [
-              jsxs6("div", { className: "flex items-center gap-1.5", children: [
-                jsx6("span", { className: "text-[10px] text-(--ui-text-tertiary) select-none", children: commentsOpen ? "▼" : "▶" }),
-                jsx6("span", { className: "text-[10px] uppercase font-semibold text-(--ui-text-tertiary)", children: i18n.comments(totalComments) })
+              jsxs7("div", { className: "flex items-center gap-1.5", children: [
+                jsx7("span", { className: "text-[10px] text-(--ui-text-tertiary) select-none", children: commentsOpen ? "▼" : "▶" }),
+                jsx7("span", { className: "text-[10px] uppercase font-semibold text-(--ui-text-tertiary)", children: i18n.comments(totalComments) })
               ] }),
-              jsx6("span", { className: "text-[10px] text-(--ui-text-quaternary)", children: commentsOpen ? i18n.hide : i18n.show })
+              jsx7("span", { className: "text-[10px] text-(--ui-text-quaternary)", children: commentsOpen ? i18n.hide : i18n.show })
             ]
           }),
-          commentsOpen ? jsxs6("div", { className: "flex flex-col gap-1.5 pt-1", children: [
-            hiddenCount > 0 ? jsx6("button", {
+          commentsOpen ? jsxs7("div", { className: "flex flex-col gap-1.5 pt-1", children: [
+            hiddenCount > 0 ? jsx7("button", {
               type: "button",
               className: "text-[10.5px] text-(--ui-accent) hover:underline cursor-pointer border-0 bg-transparent text-left py-0.5 select-none",
               onClick: () => setShowAllComments(true),
@@ -3928,20 +4065,20 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
             }) : null,
             visibleComments.map((c, i) => {
               const dateStr = c.created_at ? new Intl.DateTimeFormat(void 0, { dateStyle: "medium", timeStyle: "short" }).format(new Date(c.created_at * 1e3)) : "";
-              return jsxs6("div", {
+              return jsxs7("div", {
                 key: c.id || i,
                 className: "text-[11px] border border-(--ui-stroke-tertiary)/60 rounded p-1.5 bg-(--ui-bg-subtle, transparent)",
                 children: [
-                  jsxs6("div", { className: "flex items-center gap-1.5 text-[10px] text-(--ui-text-tertiary) mb-0.5", children: [
-                    jsx6("span", { className: "font-medium text-(--ui-text-secondary)", children: c.author || "?" }),
-                    dateStr ? jsx6("span", { className: "ml-auto text-(--ui-text-quaternary)", children: dateStr }) : null
+                  jsxs7("div", { className: "flex items-center gap-1.5 text-[10px] text-(--ui-text-tertiary) mb-0.5", children: [
+                    jsx7("span", { className: "font-medium text-(--ui-text-secondary)", children: c.author || "?" }),
+                    dateStr ? jsx7("span", { className: "ml-auto text-(--ui-text-quaternary)", children: dateStr }) : null
                   ] }),
-                  jsx6("div", { className: "min-w-0", children: jsx6(MessageTextContent, { media: false, text: c.body || "" }) })
+                  jsx7("div", { className: "min-w-0", children: jsx7(MessageTextContent, { media: false, text: c.body || "" }) })
                 ]
               });
             }),
-            jsxs6("div", { className: "flex gap-1.5 mt-1", children: [
-              jsx6("input", {
+            jsxs7("div", { className: "flex gap-1.5 mt-1", children: [
+              jsx7("input", {
                 type: "text",
                 value: comment,
                 placeholder: i18n.addCommentPlaceholder,
@@ -3954,7 +4091,7 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
                   }
                 }
               }),
-              jsx6(Button5, {
+              jsx7(Button6, {
                 size: "xs",
                 disabled: !comment.trim() || commentMutation.isPending,
                 onClick: () => {
@@ -3968,9 +4105,9 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
         ] });
       })(),
       // 6. Activité (Derniers événements)
-      (data?.task?.events || []).length ? jsxs6("div", { className: "border-t border-(--ui-stroke-tertiary) pt-2 flex flex-col gap-1", children: [
-        jsx6("div", { className: "text-[10px] uppercase font-semibold text-(--ui-text-tertiary)", children: i18n.activity(data.task.events.length) }),
-        jsx6("div", { className: "flex flex-col gap-0.5 max-h-32 overflow-auto", children: data.task.events.slice(-12).reverse().map((e, i) => jsx6("div", {
+      (data?.task?.events || []).length ? jsxs7("div", { className: "border-t border-(--ui-stroke-tertiary) pt-2 flex flex-col gap-1", children: [
+        jsx7("div", { className: "text-[10px] uppercase font-semibold text-(--ui-text-tertiary)", children: i18n.activity(data.task.events.length) }),
+        jsx7("div", { className: "flex flex-col gap-0.5 max-h-32 overflow-auto", children: data.task.events.slice(-12).reverse().map((e, i) => jsx7("div", {
           key: i,
           className: "text-[10px] text-(--ui-text-tertiary)",
           children: String(e.kind || "event")
@@ -3979,7 +4116,7 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
     ] }),
     // Drops a parent link — behind a confirmation, so a stray click on the
     // row's ✕ never silently rewires the tree.
-    jsx6(ConfirmDialog, {
+    jsx7(ConfirmDialog, {
       open: Boolean(pendingUnlink),
       onClose: () => setPendingUnlink(null),
       onConfirm: () => unlinkMutation.mutateAsync(pendingUnlink.id),
@@ -3992,7 +4129,7 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
     // The description draft guard: the page asked for another task while the
     // draft was unsaved. Three ways out — write it and open the task, drop it
     // and open it, or cancel the switch and stay here with the editor as it is.
-    jsx6(ConfirmDialog, {
+    jsx7(ConfirmDialog, {
       open: descSwitchPending,
       onClose: () => {
         const resolved = switchResolvedRef.current;
@@ -4019,7 +4156,7 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
     }),
     // Cross-board move: board picker + its own confirmation chain (plain
     // move, children-must-travel, parent-loss) and a spinner while moving.
-    jsx6(MoveTaskDialog, {
+    jsx7(MoveTaskDialog, {
       open: moveBoardOpen,
       task: data?.task ? {
         id: shownId,
@@ -4032,10 +4169,26 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
       i18n,
       onClose: () => setMoveBoardOpen(false),
       onMove: (toBoard) => moveMutation.mutateAsync(toBoard)
+    }),
+    // Change the task's workspace kind/path (and optionally requeue it back
+    // to Ready). Reads the current values off the loaded detail. The title is
+    // presented through upstream's own helper (titleText + the untitled
+    // fallback), not a local copy — the label/prefix handling moved to
+    // $titlePrefixTags and splitTitlePrefix.
+    jsx7(ChangeWorkspaceDialog, {
+      open: wsOpen,
+      taskId: shownId,
+      taskTitle: titleText(data?.task?.title) || i18n.untitled,
+      currentKind: data?.task?.workspace_kind || "scratch",
+      currentPath: data?.task?.workspace_path,
+      currentStatus: data?.task?.status || "todo",
+      i18n,
+      onClose: () => setWsOpen(false),
+      onChange: (kind, path, moveToReady) => workspaceMutation.mutateAsync({ kind, path, moveToReady })
     })
   ];
   if (!detailModal) {
-    return jsxs6("div", {
+    return jsxs7("div", {
       className: docked ? "relative flex flex-col h-full min-h-0 border-l border-(--ui-stroke-secondary) bg-(--ui-bg-elevated) pt-3.5 px-4" : "absolute inset-y-0 right-0 z-50 max-w-full border-l border-(--ui-stroke-secondary) bg-(--ui-bg-elevated) shadow-xl flex flex-col pt-3.5 px-4",
       "data-glass-opaque": true,
       role: "dialog",
@@ -4046,26 +4199,26 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
   }
   const task = data?.task;
   const when = (ts) => ts ? new Date(Number(ts) * 1e3).toLocaleString() : "—";
-  const metaRow = (label, value) => jsxs6("div", { className: "flex flex-col gap-0.5", children: [
-    jsx6("div", {
+  const metaRow = (label, value) => jsxs7("div", { className: "flex flex-col gap-0.5", children: [
+    jsx7("div", {
       className: "text-[10px] uppercase font-semibold text-(--ui-text-quaternary)",
       children: label
     }),
-    jsx6("div", { className: "break-words text-[11px] text-(--ui-text-secondary)", children: value })
+    jsx7("div", { className: "break-words text-[11px] text-(--ui-text-secondary)", children: value })
   ] });
-  return jsx6(Dialog4, {
+  return jsx7(Dialog5, {
     open: true,
     onOpenChange: (next) => {
       if (!next) onClose();
     },
-    children: jsx6(DialogContent4, {
+    children: jsx7(DialogContent5, {
       className: "flex max-h-[min(84vh,54rem)] w-[min(62rem,94vw)] max-w-none flex-col overflow-hidden",
-      children: jsxs6("div", { className: "flex min-h-0 flex-1 gap-4", children: [
-        jsx6("div", { className: "min-w-0 flex-1 overflow-y-auto pr-1", children: inner }),
-        jsxs6("aside", {
+      children: jsxs7("div", { className: "flex min-h-0 flex-1 gap-4", children: [
+        jsx7("div", { className: "min-w-0 flex-1 overflow-y-auto pr-1", children: inner }),
+        jsxs7("aside", {
           className: "flex w-56 shrink-0 flex-col gap-2.5 overflow-y-auto border-l border-(--ui-stroke-tertiary) pl-3",
           children: [
-            jsx6("div", {
+            jsx7("div", {
               className: "text-[10px] uppercase font-semibold text-(--ui-text-tertiary)",
               children: i18n.detailMeta
             }),
@@ -4081,7 +4234,7 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
             // The files as a real section, with their eye and their download, rather than a
             // comma-joined list of names: the modal's right column is where the official plugin
             // puts them, and it is the only place here that has the room for the actions.
-            task?.attachments?.length ? jsx6(AttachmentsSection, {
+            task?.attachments?.length ? jsx7(AttachmentsSection, {
               taskId: shownId,
               board,
               i18n,
@@ -4090,7 +4243,7 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
             }) : null,
             // Relations follow the priority and the files: this column is where the modal keeps
             // the facts about a task, and the body below it is for reading material.
-            relations.parents.length === 0 ? null : jsx6(TaskRelations, {
+            relations.parents.length === 0 ? null : jsx7(TaskRelations, {
               heading: i18n.parents,
               tasks: relations.parents,
               onOpen: (id) => $openTaskId.set(id),
@@ -4102,7 +4255,7 @@ function TaskDrawer({ taskId, board, onClose, assignees = [], tasks = [], docked
               openLabel: i18n.openTask,
               disabled: unlinkMutation.isPending
             }),
-            relations.children.length === 0 ? null : jsx6(TaskRelations, {
+            relations.children.length === 0 ? null : jsx7(TaskRelations, {
               heading: i18n.children,
               tasks: relations.children,
               onOpen: (id) => $openTaskId.set(id),
@@ -4147,7 +4300,7 @@ function KanbanGanttPage() {
     staleTime: 6e4
   });
   const wsEnabled = useValue2($wsEnabled);
-  const [wsState, setWsState] = useState4(WS_STATE.off);
+  const [wsState, setWsState] = useState5(WS_STATE.off);
   const socketDoor = getSocket();
   const wsBoard = wsEnabled && !base && canPush(board) ? board : null;
   const { data, isLoading, isError, error } = useQuery2({
@@ -4156,8 +4309,8 @@ function KanbanGanttPage() {
     refetchInterval: wsState === WS_STATE.live ? 3e5 : 6e4
   });
   const foldKey = `fold.${board || "current"}`;
-  const [fold, setFold] = useState4(() => /* @__PURE__ */ new Map());
-  useEffect3(() => {
+  const [fold, setFold] = useState5(() => /* @__PURE__ */ new Map());
+  useEffect4(() => {
     let next = /* @__PURE__ */ new Map();
     try {
       const raw = getStorage() ? getStorage().get(foldKey, null) : null;
@@ -4181,7 +4334,7 @@ function KanbanGanttPage() {
     setWsState(state);
     if (getStorage()) getStorage().set("wsState", state);
   };
-  useEffect3(() => {
+  useEffect4(() => {
     if (!wsBoard) {
       const why = !wsEnabled ? "disabled" : base ? "custom-base" : board && !canPush(board) ? "all-boards" : !socketDoor ? "no-door" : "no-board";
       if (getStorage()) {
@@ -4203,30 +4356,30 @@ function KanbanGanttPage() {
       }
     });
   }, [wsBoard, socketDoor, queryClient, scope]);
-  const [nowTick, setNowTick] = useState4(0);
-  useEffect3(() => {
+  const [nowTick, setNowTick] = useState5(0);
+  useEffect4(() => {
     if (wsState !== WS_STATE.live) return void 0;
     const id = setInterval(() => setNowTick((t) => t + 1), 3e4);
     return () => clearInterval(id);
   }, [wsState]);
-  const [showArchived, setShowArchived] = useState4(false);
-  const [dragId, setDragId] = useState4(null);
-  const [pendingReparent, setPendingReparent] = useState4(null);
+  const [showArchived, setShowArchived] = useState5(false);
+  const [dragId, setDragId] = useState5(null);
+  const [pendingReparent, setPendingReparent] = useState5(null);
   const allTasks = data?.tasks || [];
-  const [selectedAssignees, setSelectedAssignees] = useState4(() => /* @__PURE__ */ new Set());
-  const [disabledStatuses, setDisabledStatuses] = useState4(() => {
+  const [selectedAssignees, setSelectedAssignees] = useState5(() => /* @__PURE__ */ new Set());
+  const [disabledStatuses, setDisabledStatuses] = useState5(() => {
     const saved = getStorage() ? getStorage().get("disabledStatuses", null) : null;
     return Array.isArray(saved) ? new Set(saved) : /* @__PURE__ */ new Set();
   });
-  const [search, setSearch] = useState4("");
-  const [selectedIds, setSelectedIds] = useState4(() => /* @__PURE__ */ new Set());
-  const [bulkAssignee, setBulkAssignee] = useState4("");
+  const [search, setSearch] = useState5("");
+  const [selectedIds, setSelectedIds] = useState5(() => /* @__PURE__ */ new Set());
+  const [bulkAssignee, setBulkAssignee] = useState5("");
   const lastCheckedIdRef = useRef2(null);
-  const [viewMode, setViewMode] = useState4(() => {
+  const [viewMode, setViewMode] = useState5(() => {
     const saved = getStorage() ? getStorage().get("viewMode", null) : null;
     return saved === "list" ? "list" : "timeline";
   });
-  const [period, setPeriod] = useState4(() => {
+  const [period, setPeriod] = useState5(() => {
     const s = getStorage();
     if (!s) return null;
     const span = Number(s.get("period", null));
@@ -4241,7 +4394,7 @@ function KanbanGanttPage() {
     setViewMode(mode);
     if (getStorage()) getStorage().set("viewMode", mode);
   };
-  const [zoomPct, setZoomPct] = useState4(() => {
+  const [zoomPct, setZoomPct] = useState5(() => {
     const s = getStorage();
     if (!s) return ZOOM_PCT_MIN;
     const pct = s.get("zoomPct", null);
@@ -4252,7 +4405,7 @@ function KanbanGanttPage() {
   });
   const containerRef = useRef2(null);
   const scrollerRef = useRef2(null);
-  const [trackW, setTrackW] = useState4(0);
+  const [trackW, setTrackW] = useState5(0);
   const handleToggleAssignee = (name) => {
     setSelectedAssignees((prev) => {
       const next = new Set(prev);
@@ -4275,7 +4428,7 @@ function KanbanGanttPage() {
       return next;
     });
   };
-  const [onlyAttachments, setOnlyAttachments] = useState4(() => {
+  const [onlyAttachments, setOnlyAttachments] = useState5(() => {
     const saved = getStorage() ? getStorage().get("onlyAttachments", null) : null;
     return saved === "1" || saved === true;
   });
@@ -4415,7 +4568,7 @@ function KanbanGanttPage() {
     });
     lastCheckedIdRef.current = id;
   };
-  useEffect3(() => {
+  useEffect4(() => {
     const handleKeyDown = (e) => {
       if (e.key === "Escape") {
         if (selectedIds.size > 0) {
@@ -4461,7 +4614,7 @@ function KanbanGanttPage() {
     $titlePrefixTags.set(next);
     if (getStorage()) getStorage().set("titlePrefixTags", next);
   };
-  useEffect3(() => {
+  useEffect4(() => {
     const s = getStorage();
     if (!s) return;
     const saved = s.get("titlePrefixTags", null);
@@ -4473,7 +4626,7 @@ function KanbanGanttPage() {
     setSearch("");
     void queryClient.invalidateQueries({ queryKey: ["kanban-gantt", "gantt"] });
   };
-  useEffect3(() => {
+  useEffect4(() => {
     const list = boardsData?.boards;
     if (!list || !list.length) return;
     const known = list.map((b) => typeof b === "string" ? b : b && b.slug).filter(Boolean);
@@ -4485,12 +4638,12 @@ function KanbanGanttPage() {
     }
     if (resolved.suggested) setBoard(resolved.suggested);
   }, [boardsData, board]);
-  useEffect3(() => {
+  useEffect4(() => {
     if (!isError || !board || !isMissingBoardError(error)) return;
     toast("warning", `${i18n.boardGoneTitle(board)} — ${i18n.boardGoneDesc(boardsData?.current || "")}`);
     setBoard(boardsData?.current || "");
   }, [isError, error, board, boardsData]);
-  useEffect3(() => {
+  useEffect4(() => {
     const el = containerRef.current;
     if (!el) return;
     const observe = () => setTrackW(el.getBoundingClientRect().width);
@@ -4515,7 +4668,7 @@ function KanbanGanttPage() {
     return boards.find((b) => b.slug === slug)?.label || slug || "—";
   };
   const hasAutoScrolledBoardRef = useRef2(null);
-  useEffect3(() => {
+  useEffect4(() => {
     const el = scrollerRef.current;
     if (el && board && hasAutoScrolledBoardRef.current !== board) {
       hasAutoScrolledBoardRef.current = board;
@@ -4535,7 +4688,7 @@ function KanbanGanttPage() {
   const pxPerSec = basePerSec * zoomUsed;
   const timelineW = Math.max(1, Math.ceil((domain.max - domain.min) * pxPerSec));
   const zoomAnchor = useRef2(null);
-  useEffect3(() => {
+  useEffect4(() => {
     const host2 = containerRef.current;
     if (!host2) return void 0;
     const onWheel = (event) => {
@@ -4563,7 +4716,7 @@ function KanbanGanttPage() {
     host2.addEventListener("wheel", onWheel, { passive: false });
     return () => host2.removeEventListener("wheel", onWheel);
   }, [domain.min, pxPerSec, labelW, zoomPct, zoomUsed, zoomMax, handleZoomPct]);
-  useEffect3(() => {
+  useEffect4(() => {
     if (!openTaskId || !drawerDocked) return void 0;
     const onArrow = (event) => {
       if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
@@ -4588,7 +4741,7 @@ function KanbanGanttPage() {
     handleZoomPct(ZOOM_PCT_MIN);
     if (scrollerRef.current) scrollerRef.current.scrollLeft = 0;
   };
-  useEffect3(() => {
+  useEffect4(() => {
     const el = scrollerRef.current;
     const anchor = zoomAnchor.current;
     if (!el || !anchor) return;
@@ -4615,7 +4768,7 @@ function KanbanGanttPage() {
   const calibrating = useRef2(false);
   const placingUntil = useRef2(0);
   const restoreDone = useRef2(false);
-  useEffect3(() => {
+  useEffect4(() => {
     if (period == null) return;
     const el = scrollerRef.current;
     if (!el) return;
@@ -4649,7 +4802,7 @@ function KanbanGanttPage() {
     if (matched !== periodRef.current) setPeriod(matched);
   };
   zoomWatch.current = evaluateZoom;
-  useEffect3(() => {
+  useEffect4(() => {
     if (period == null) return;
     const el = scrollerRef.current;
     if (!el) return;
@@ -4666,7 +4819,7 @@ function KanbanGanttPage() {
     if (el.scrollLeft !== target) el.scrollLeft = target;
   }, [period, pxPerSec, labelW, trackW, nowTick, domain.min]);
   const scrollRestored = useRef2(false);
-  useEffect3(() => {
+  useEffect4(() => {
     if (scrollRestored.current || period != null) return;
     const el = scrollerRef.current;
     if (!el || el.clientWidth <= 0) return;
@@ -4681,7 +4834,7 @@ function KanbanGanttPage() {
     const s = getStorage();
     if (next != null && s) s.set("period", next);
   };
-  const grid = rows.map((row, idx) => jsx6(TaskRow, {
+  const grid = rows.map((row, idx) => jsx7(TaskRow, {
     ...row,
     now,
     pxPerSec,
@@ -4720,16 +4873,16 @@ function KanbanGanttPage() {
   const dominantTone = statusTone(dominantStatus);
   const dockDrawer = Boolean(openTaskId && drawerDocked);
   if (isLoading && !data) {
-    return jsx6("div", { className: "flex h-full items-center justify-center p-8", children: jsx6(Loader, {}) });
+    return jsx7("div", { className: "flex h-full items-center justify-center p-8", children: jsx7(Loader, {}) });
   }
   if (isError) {
     const gone = isMissingBoardError(error);
-    return jsx6("div", { className: "p-6", children: jsx6(ErrorState, {
+    return jsx7("div", { className: "p-6", children: jsx7(ErrorState, {
       title: gone ? i18n.boardMissingTitle : i18n.cannotLoadBoard,
       description: gone ? i18n.boardMissingDesc(board || boardLabel(board), boardsData?.current || "") : i18n.cannotLoadBoardDesc(base)
     }) });
   }
-  return jsxs6("div", {
+  return jsxs7("div", {
     ref: containerRef,
     // No root padding: the desktop shell already insets plugin pages, and the
     // demo adds its own body padding (tests/demo.html).
@@ -4739,24 +4892,24 @@ function KanbanGanttPage() {
       // board switcher is projected into the workspace page-header band (the
       // tab row above the page), like the official kanban plugin's switcher
       // (WORKSPACE_PAGE_HEADER_AREA, NOT titleBar.center).
-      jsx6(Contribute, { area: WORKSPACE_PAGE_HEADER_AREA, id: "kanban-gantt:board-switcher", children: jsx6(TitlebarBoardSwitcher, {}) }),
+      jsx7(Contribute, { area: WORKSPACE_PAGE_HEADER_AREA, id: "kanban-gantt:board-switcher", children: jsx7(TitlebarBoardSwitcher, {}) }),
       // Main column (header + chart + legend). When the drawer is docked it
       // becomes a flex sibling of this column, so the gantt shrinks to make
       // room instead of being covered. Carries the view padding (the desktop
       // shell already insets contributed pages; the demo adds its own).
-      jsxs6("div", {
+      jsxs7("div", {
         className: "flex flex-col flex-1 min-h-0 min-w-0 pl-3 pr-3 py-2",
         children: [
           // Top header row: Left title + task count badge + blocked badge + filter + search, Center board switcher, Right zoom + new task
-          jsxs6("div", {
+          jsxs7("div", {
             className: "flex flex-wrap items-center justify-between gap-2 mb-2",
             children: [
               // Left: Title + Task Count Badge + Blocked Badge + Filter + Search Field
-              jsxs6("div", {
+              jsxs7("div", {
                 className: "inline-flex items-center gap-2 text-sm font-medium",
                 children: [
-                  jsx6("span", { className: "font-semibold", children: i18n.title }),
-                  jsx6("span", {
+                  jsx7("span", { className: "font-semibold", children: i18n.title }),
+                  jsx7("span", {
                     className: "inline-flex items-center justify-center rounded-full px-2 py-0.2 text-[10.5px] font-semibold tracking-tight shadow-xs cursor-help",
                     title: i18n.nTasksTotal(derived?.total || 0, dominantStatus),
                     style: {
@@ -4767,15 +4920,15 @@ function KanbanGanttPage() {
                     },
                     children: `${derived?.total || 0}`
                   }),
-                  blockedCount > 0 ? jsxs6("span", {
+                  blockedCount > 0 ? jsxs7("span", {
                     className: "inline-flex items-center gap-1 rounded-full px-2 py-0.2 text-[10.5px] font-semibold tracking-tight shadow-xs text-[#f87171] border border-[#f87171]/40 bg-[#f87171]/18 cursor-help",
                     title: i18n.nBlockedWarning(blockedCount),
                     children: [
-                      jsx6(Codicon5, { name: "warning", size: "0.8rem" }),
-                      jsx6("span", { children: `${blockedCount}` })
+                      jsx7(Codicon6, { name: "warning", size: "0.8rem" }),
+                      jsx7("span", { children: `${blockedCount}` })
                     ]
                   }) : null,
-                  jsx6(FilterDropdown, {
+                  jsx7(FilterDropdown, {
                     assignees: derived?.allAssignees || [],
                     selectedAssignees,
                     onToggleAssignee: handleToggleAssignee,
@@ -4787,11 +4940,11 @@ function KanbanGanttPage() {
                     onlyAttachments,
                     onToggleOnlyAttachments: toggleOnlyAttachments
                   }),
-                  jsxs6("div", {
+                  jsxs7("div", {
                     className: "inline-flex items-center gap-1.5 border-b border-transparent focus-within:border-(--ui-stroke-secondary) px-1 py-0.5 ml-1",
                     children: [
-                      jsx6(Codicon5, { name: "search", size: "0.85rem", className: "text-(--ui-text-quaternary)" }),
-                      jsx6("input", {
+                      jsx7(Codicon6, { name: "search", size: "0.85rem", className: "text-(--ui-text-quaternary)" }),
+                      jsx7("input", {
                         type: "search",
                         value: search,
                         placeholder: i18n.filterCards,
@@ -4805,17 +4958,17 @@ function KanbanGanttPage() {
               // Board switcher moved to the desktop titlebar band (titleBar.center)
               // — see TitlebarBoardSwitcher above.
               // Right: Refresh button + Zoom control
-              jsxs6("div", {
+              jsxs7("div", {
                 className: "inline-flex items-center gap-3",
                 children: [
-                  jsx6(ViewToggle, { value: viewMode, onChange: handleViewMode }),
-                  listMode ? null : jsx6(PeriodSelector, {
+                  jsx7(ViewToggle, { value: viewMode, onChange: handleViewMode }),
+                  listMode ? null : jsx7(PeriodSelector, {
                     value: period,
                     onChange: handlePeriod,
                     disabled: false
                   }),
-                  listMode ? null : jsxs6("span", { className: "inline-flex items-center gap-1.5", children: [
-                    jsx6("input", {
+                  listMode ? null : jsxs7("span", { className: "inline-flex items-center gap-1.5", children: [
+                    jsx7("input", {
                       type: "range",
                       min: String(ZOOM_PCT_MIN),
                       max: String(ZOOM_PCT_MAX),
@@ -4826,7 +4979,7 @@ function KanbanGanttPage() {
                       title: i18n.zoomWheelHint(modifierKeyLabel()),
                       "aria-label": i18n.zoomTimeline
                     }),
-                    jsx6("span", { className: "text-[10px] tabular-nums text-(--ui-text-tertiary) w-8 text-right shrink-0", children: `${zoomPct}%` })
+                    jsx7("span", { className: "text-[10px] tabular-nums text-(--ui-text-tertiary) w-8 text-right shrink-0", children: `${zoomPct}%` })
                   ] }),
                   // The Refresh button is back, but only when the page is KNOWINGLY on
                   // the 60 s poll: the push is off (KANBAN_GANTT_WS=0 on the gateway, or
@@ -4834,55 +4987,55 @@ function KanbanGanttPage() {
                   // WS_REARM_MS). While the push is live — and during the seconds it
                   // takes to connect, which resolves itself — the timeline follows on
                   // its own, so the button stays out of the way.
-                  wsState === WS_STATE.off || wsState === WS_STATE.dead ? jsx6("span", {
+                  wsState === WS_STATE.off || wsState === WS_STATE.dead ? jsx7("span", {
                     title: i18n.refreshWhy,
-                    children: jsx6(Button5, {
+                    children: jsx7(Button6, {
                       size: "xs",
                       onClick: () => void queryClient.invalidateQueries({ queryKey: ["kanban-gantt", "gantt"] }),
-                      children: jsxs6("span", { className: "flex items-center gap-1", children: [
-                        jsx6(Codicon5, { name: "refresh", size: "0.85rem" }),
+                      children: jsxs7("span", { className: "flex items-center gap-1", children: [
+                        jsx7(Codicon6, { name: "refresh", size: "0.85rem" }),
                         i18n.refresh
                       ] })
                     })
                   }) : null,
                   // Far right: the board's only creation verb.
-                  jsx6(Button5, {
+                  jsx7(Button6, {
                     size: "xs",
                     variant: "default",
                     onClick: () => $newTask.set({ parentId: "" }),
-                    children: jsxs6("span", { className: "flex items-center gap-1", children: [
-                      jsx6(Codicon5, { name: "add", size: "0.85rem" }),
+                    children: jsxs7("span", { className: "flex items-center gap-1", children: [
+                      jsx7(Codicon6, { name: "add", size: "0.85rem" }),
                       i18n.newTask
                     ] })
                   }),
                   // The view's own menu, rightmost next to the creation verb.
-                  jsxs6(DropdownMenu3, { children: [
-                    jsx6(DropdownMenuTrigger3, {
+                  jsxs7(DropdownMenu3, { children: [
+                    jsx7(DropdownMenuTrigger3, {
                       asChild: true,
-                      children: jsx6("button", {
+                      children: jsx7("button", {
                         type: "button",
                         className: "inline-flex items-center justify-center rounded-md p-1 hover:bg-(--chrome-action-hover) cursor-pointer text-(--ui-text-secondary) border-0 bg-transparent",
                         "aria-label": i18n.viewOptions,
                         title: i18n.viewOptions,
-                        children: jsx6(Codicon5, { name: "kebab-vertical", size: "0.9rem" })
+                        children: jsx7(Codicon6, { name: "kebab-vertical", size: "0.9rem" })
                       })
                     }),
-                    jsxs6(DropdownMenuContent3, {
+                    jsxs7(DropdownMenuContent3, {
                       align: "end",
                       className: "min-w-[17rem] p-1 text-xs",
                       children: [
-                        jsxs6(DropdownMenuItem3, {
+                        jsxs7(DropdownMenuItem3, {
                           className: "flex items-start gap-2 px-3 py-1.5",
                           onClick: () => handleTitlePrefixTags(!titlePrefixTags),
                           children: [
-                            jsx6(Codicon5, {
+                            jsx7(Codicon6, {
                               name: titlePrefixTags ? "check" : "blank",
                               size: "0.85rem",
                               className: "mt-0.5 shrink-0"
                             }),
-                            jsxs6("span", { className: "flex flex-col gap-0.5 min-w-0", children: [
-                              jsx6("span", { children: i18n.titlePrefixTags }),
-                              jsx6("span", {
+                            jsxs7("span", { className: "flex flex-col gap-0.5 min-w-0", children: [
+                              jsx7("span", { children: i18n.titlePrefixTags }),
+                              jsx7("span", {
                                 className: "text-[10px] text-(--ui-text-tertiary)",
                                 children: i18n.titlePrefixTagsHint
                               })
@@ -4896,26 +5049,26 @@ function KanbanGanttPage() {
               })
             ]
           }),
-          !derived ? jsx6("div", { className: "py-10 grid place-items-center", children: jsx6(Loader, {}) }) : rows.length === 0 ? jsxs6("div", {
+          !derived ? jsx7("div", { className: "py-10 grid place-items-center", children: jsx7(Loader, {}) }) : rows.length === 0 ? jsxs7("div", {
             className: "py-10 flex flex-col items-center gap-3",
             children: [
-              jsx6(EmptyState, { title: i18n.nothingToDisplay, description: i18n.noTasksMatch }),
+              jsx7(EmptyState, { title: i18n.nothingToDisplay, description: i18n.noTasksMatch }),
               // Onboarding: the first creation is the hardest step, so offer it right here
               // rather than leaving the reader to find the header button.
-              jsx6(Button5, {
+              jsx7(Button6, {
                 size: "sm",
                 variant: "default",
                 onClick: () => $newTask.set({ parentId: "" }),
-                children: jsxs6("span", { className: "flex items-center gap-1", children: [
-                  jsx6(Codicon5, { name: "add", size: "0.85rem" }),
+                children: jsxs7("span", { className: "flex items-center gap-1", children: [
+                  jsx7(Codicon6, { name: "add", size: "0.85rem" }),
                   i18n.newTask
                 ] })
               })
             ]
-          }) : jsxs6("div", {
+          }) : jsxs7("div", {
             className: "mt-2 border border-(--ui-stroke-tertiary) rounded-md overflow-hidden flex-1 min-h-0 flex flex-col relative",
             children: [
-              jsx6(SelectionBar, {
+              jsx7(SelectionBar, {
                 selected: selectedIds,
                 onClear: () => setSelectedIds(/* @__PURE__ */ new Set()),
                 onStatus: (status) => bulkMutation.mutate({ action: status, ids: [...selectedIds] }),
@@ -4929,7 +5082,7 @@ function KanbanGanttPage() {
                 assignees: assigneeChoices,
                 busy: bulkMutation.isPending
               }),
-              jsxs6("div", {
+              jsxs7("div", {
                 ref: scrollerRef,
                 className: "overflow-auto flex-1 min-h-0 relative",
                 // The wheel is handled by a native listener on the page (see above): React's
@@ -4937,12 +5090,12 @@ function KanbanGanttPage() {
                 // desktop from zooming.
                 onScroll: handleScroll,
                 children: [
-                  jsxs6("div", {
+                  jsxs7("div", {
                     className: cn3("grid sticky top-0 z-20 bg-(--ui-bg-chrome)", listMode ? "w-full" : "w-max"),
                     "data-glass-opaque": true,
                     style: { gridTemplateColumns: listMode ? LIST_COLUMNS : `${labelW}px ${timelineW}px` },
                     children: [
-                      jsxs6("div", {
+                      jsxs7("div", {
                         className: "sticky left-0 z-30 bg-(--ui-bg-chrome) border-r border-b border-(--ui-stroke-tertiary) flex items-center pr-2 gap-1.5",
                         "data-glass-opaque": true,
                         style: {
@@ -4954,7 +5107,7 @@ function KanbanGanttPage() {
                           // FRONT OF the master checkbox, in the same 13px slot a root's
                           // fold square occupies — so the column reads as one affordance
                           // and the master checkbox lines up with the rows' checkboxes.
-                          jsx6("span", {
+                          jsx7("span", {
                             role: "button",
                             tabIndex: 0,
                             "aria-label": anyBranchOpen ? i18n.collapseAll : i18n.expandAll,
@@ -4974,7 +5127,7 @@ function KanbanGanttPage() {
                             onClick: handleToggleAll,
                             children: anyBranchOpen ? "−" : "+"
                           }),
-                          jsx6("input", {
+                          jsx7("input", {
                             type: "checkbox",
                             checked: Boolean((derived?.rows?.length || 0) > 0 && selectedIds.size === derived.rows.length),
                             ref: (el) => {
@@ -4990,8 +5143,8 @@ function KanbanGanttPage() {
                             className: "rounded cursor-pointer",
                             "aria-label": i18n.selectAll
                           }),
-                          jsx6("span", { className: "text-[10px] text-(--ui-text-tertiary) uppercase font-medium select-none", children: i18n.tasksColumn }),
-                          listMode ? null : jsx6(ResizeHandle, {
+                          jsx7("span", { className: "text-[10px] text-(--ui-text-tertiary) uppercase font-medium select-none", children: i18n.tasksColumn }),
+                          listMode ? null : jsx7(ResizeHandle, {
                             get: () => $labelW.get(),
                             set: (w) => $labelW.set(w),
                             min: LABEL_W_MIN,
@@ -5002,7 +5155,7 @@ function KanbanGanttPage() {
                         ]
                       }),
                       ...listMode ? [
-                        ...[i18n.assigneeColumn, i18n.statusColumn, i18n.lastActivityColumn].map((h, i) => jsx6("div", {
+                        ...[i18n.assigneeColumn, i18n.statusColumn, i18n.lastActivityColumn].map((h, i) => jsx7("div", {
                           key: h,
                           className: cn3("flex items-center px-2 border-b border-(--ui-stroke-tertiary) text-[10px] text-(--ui-text-tertiary) uppercase font-medium select-none", i === 2 && "justify-end"),
                           style: { height: "24px" },
@@ -5010,29 +5163,29 @@ function KanbanGanttPage() {
                         })),
                         // The attachment column is as narrow as a paperclip, so its header
                         // is the icon rather than a word that would never fit.
-                        jsx6("div", {
+                        jsx7("div", {
                           key: "attachments-header",
                           className: "flex items-center justify-end border-b border-(--ui-stroke-tertiary) pr-2 text-(--ui-text-tertiary)",
                           style: { height: "24px" },
                           // The column is as narrow as a paperclip, so its header is the
                           // icon rather than a word that would never fit.
-                          children: jsx6(Codicon5, { name: "attach", size: "0.7rem" })
+                          children: jsx7(Codicon6, { name: "attach", size: "0.7rem" })
                         })
-                      ] : [jsx6(Ruler, { key: "ruler", min: domain.min, max: domain.max, pxPerSec, onReset: resetView })]
+                      ] : [jsx7(Ruler, { key: "ruler", min: domain.min, max: domain.max, pxPerSec, onReset: resetView })]
                     ]
                   }),
-                  jsxs6("div", {
+                  jsxs7("div", {
                     className: cn3("relative flex flex-col", listMode ? "w-full" : "w-max"),
                     children: [
-                      listMode ? null : jsx6("div", {
+                      listMode ? null : jsx7("div", {
                         className: "absolute top-0 bottom-0 pointer-events-none z-0",
                         style: { left: `${labelW}px`, width: `${timelineW}px` },
                         children: [
-                          jsx6(WeekendBands, { min: domain.min, max: domain.max, pxPerSec }),
-                          jsx6(HourLines, { min: domain.min, max: domain.max, pxPerSec })
+                          jsx7(WeekendBands, { min: domain.min, max: domain.max, pxPerSec }),
+                          jsx7(HourLines, { min: domain.min, max: domain.max, pxPerSec })
                         ]
                       }),
-                      listMode ? null : jsx6(NowLine, {
+                      listMode ? null : jsx7(NowLine, {
                         now,
                         min: domain.min,
                         max: domain.max,
@@ -5048,13 +5201,13 @@ function KanbanGanttPage() {
           }),
           // The legend describes BAR TONES, so it has nothing to say about a board with no
           // rows — and an empty state reads better with only its message and the creation verb.
-          derived && rows.length > 0 ? jsx6("div", {
-            children: jsx6(Legend, { disabledStatuses, onToggleStatus: handleToggleStatus })
+          derived && rows.length > 0 ? jsx7("div", {
+            children: jsx7(Legend, { disabledStatuses, onToggleStatus: handleToggleStatus })
           }) : null
         ]
       }),
       // An attachment opened from a row's paperclip: its own dialog, like the detail's.
-      openAttachment ? jsx6(AttachmentPreview, {
+      openAttachment ? jsx7(AttachmentPreview, {
         taskId: openAttachment.taskId,
         board: openAttachment.board,
         att: openAttachment.att,
@@ -5063,7 +5216,7 @@ function KanbanGanttPage() {
         i18n,
         onClose: () => $openAttachment.set(null)
       }) : null,
-      openTaskId ? jsx6(TaskDrawer, {
+      openTaskId ? jsx7(TaskDrawer, {
         taskId: openTaskId,
         board,
         assignees: assigneeChoices,
@@ -5082,7 +5235,7 @@ function KanbanGanttPage() {
         }
       }) : null,
       // Creation dialog (toolbar button, or "create a sub-task" from a task).
-      jsx6(NewTaskDialog, {
+      jsx7(NewTaskDialog, {
         open: Boolean(newTask),
         boardSlug: board && board !== "all" && board !== "*" ? board : void 0,
         assignees: assigneeChoices,
@@ -5095,7 +5248,7 @@ function KanbanGanttPage() {
         i18n
       }),
       // Asked only when the dropped task already has parents: add vs replace.
-      jsx6(ReparentChoiceDialog, {
+      jsx7(ReparentChoiceDialog, {
         open: Boolean(pendingReparent),
         targetTitle: (() => {
           if (!pendingReparent) return "";
@@ -5112,7 +5265,7 @@ function KanbanGanttPage() {
       }),
       // "Move under…" picker (drawer action menu): the whole board, refusals
       // greyed with their reason rather than hidden.
-      jsx6(MoveUnderDialog, {
+      jsx7(MoveUnderDialog, {
         open: Boolean(moveUnderId),
         draggedTitle: (() => {
           const task = moveUnderId ? allTasks.find((t) => t.id === moveUnderId) : null;
@@ -5226,7 +5379,7 @@ var plugin = {
         id: "page",
         area: ROUTES_AREA,
         data: { path: "/kanban-gantt" },
-        render: () => jsx6(KanbanGanttPage, {})
+        render: () => jsx7(KanbanGanttPage, {})
       },
       {
         id: "nav",
